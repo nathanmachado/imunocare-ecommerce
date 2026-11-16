@@ -26,8 +26,19 @@ def _preco_da_lista(item_code):
 	return (info or {}).get("price_list_rate")
 
 
+def _texto_parcelado(r) -> str:
+	if not r.get("parcelas"):
+		return ""
+	n, parcela = r["parcelas"], r["parcela"]
+	primeira = r.get("primeira_parcela", parcela)
+	if flt(primeira) == flt(parcela):
+		return f"em até {n} x de {moeda_brl(parcela)}"
+	# Mesmo formato do balcão: o resto da divisão sem juros fica na primeira.
+	return f"1x de {moeda_brl(primeira)} + {n - 1}x de {moeda_brl(parcela)}"
+
+
 def preco_loja_exibicao(item_code, preco=None, params=None) -> dict | None:
-	"""{"pix","parcelas","parcela","texto_pix","texto_parcelado"} ou None.
+	"""{"pix","parcelas","parcela","primeira_parcela","texto_pix","texto_parcelado"} ou None.
 
 	`preco` (já lido da lista da loja) evita nova consulta; sem ele busca pelo item_code.
 	Abaixo da parcela mínima: só pix/texto_pix (texto_parcelado ""); None sem parâmetros ou preço.
@@ -39,7 +50,5 @@ def preco_loja_exibicao(item_code, preco=None, params=None) -> dict | None:
 		return None
 	r = dict(r)
 	r["texto_pix"] = f"{moeda_brl(r['pix'])} no Pix"
-	r["texto_parcelado"] = (
-		f"em até {r['parcelas']} x de {moeda_brl(r['parcela'])}" if r.get("parcelas") else ""
-	)
+	r["texto_parcelado"] = _texto_parcelado(r)
 	return r

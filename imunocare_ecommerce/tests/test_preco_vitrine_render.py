@@ -89,6 +89,14 @@ class TestPrecoVitrineRender(FrappeTestCase):
 		self.assertEqual(r["texto_parcelado"], "em até 4 x de R$ 250,00")
 		self.assertEqual((r["pix"], r["parcelas"], r["parcela"]), (900.0, 4, 250.0))
 
+	def test_exibicao_sem_juros_com_resto(self):
+		r = preco_loja_exibicao("X", 1000, {**_TESTE, "maximo_parcelas": 3})
+		self.assertEqual(r["texto_parcelado"], "1x de R$ 333,34 + 2x de R$ 333,33")
+
+	def test_exibicao_com_juros(self):
+		r = preco_loja_exibicao("X", 1000, {**_TESTE, "taxa_juros_anual": 24, "maximo_parcelas": 3})
+		self.assertRegex(r["texto_parcelado"], r"^em até 3 x de R\$ [\d.]+,\d\d$")
+
 	def test_pagina_mostra_pix_e_parcelado(self):
 		html = _bloco("page_content", _ctx_pagina(500))
 		self.assertEqual(html.count("R$ 450,00 no Pix"), 2)  # página + relacionado

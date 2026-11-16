@@ -12,7 +12,7 @@ P = {"taxa_juros_anual": 0, "taxa_antecipacao": 0, "desconto_avista": 10, "maxim
 
 class TestPrecoLoja(FrappeTestCase):
 	def test_pix_e_maior_n_oferecido(self):
-		self.assertEqual(preco_loja(500, P), {"pix": 450.0, "parcelas": 4, "parcela": 125.0})
+		self.assertEqual(preco_loja(500, P), {"pix": 450.0, "parcelas": 4, "parcela": 125.0, "primeira_parcela": 125.0})
 
 	def test_n_e_o_maior_permitido_pela_minima(self):
 		r = preco_loja(150, P)  # 3x = 50 ainda vale; 4x = 37,50 não
@@ -26,6 +26,14 @@ class TestPrecoLoja(FrappeTestCase):
 		r = preco_loja(1000, {**P, "taxa_juros_anual": 24, "maximo_parcelas": 3})
 		self.assertEqual(r["parcelas"], 3)
 		self.assertGreater(r["parcela"] * 3, 1000)
+
+	def test_sem_juros_resto_na_primeira(self):
+		r = preco_loja(1000, {**P, "maximo_parcelas": 3})
+		self.assertEqual((r["parcela"], r["primeira_parcela"]), (333.33, 333.34))
+
+	def test_com_juros_primeira_igual_a_parcela(self):
+		r = preco_loja(1000, {**P, "taxa_juros_anual": 24, "maximo_parcelas": 3})
+		self.assertEqual(r["primeira_parcela"], r["parcela"])
 
 	def test_nao_configurado_ou_sem_preco(self):
 		with patch("imunocare_ecommerce.catalogo.preco.parametros_do_fiscal", return_value=None):
