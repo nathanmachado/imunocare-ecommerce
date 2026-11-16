@@ -16,7 +16,10 @@ def parametros_do_fiscal() -> dict | None:
 
 
 def preco_loja(preco, params=None) -> dict | None:
-	"""{"pix", "parcelas", "parcela"} | {"pix"} sem 2x oferecido | None sem parâmetros/preço."""
+	"""{"pix", "parcelas", "parcela", "primeira_parcela"} | {"pix"} sem 2x oferecido | None sem parâmetros/preço.
+
+	Sem juros o resto da divisão vai para a primeira (primeira_parcela > parcela); com juros são iguais.
+	"""
 	if preco is None or preco == "" or flt(preco) <= 0:
 		return None
 	params = params or parametros_do_fiscal()
@@ -31,5 +34,9 @@ def preco_loja(preco, params=None) -> dict | None:
 	r = {"pix": cond["avista"]}
 	ultima = cond["parcelas"][-1] if cond["parcelas"] else None
 	if ultima and ultima["n"] >= 2:
-		r.update(parcelas=ultima["n"], parcela=ultima["parcela"])
+		r.update(
+			parcelas=ultima["n"],
+			parcela=ultima["parcela"],
+			primeira_parcela=ultima.get("primeira_parcela", ultima["parcela"]),
+		)
 	return r
