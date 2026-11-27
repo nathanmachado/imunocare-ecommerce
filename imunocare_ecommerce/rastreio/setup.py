@@ -150,6 +150,7 @@ QUOTATION_CUSTOM_FIELDS = {
 			"default": "0",
 			"label": "Abandono de Carrinho Já Notificado",
 			"insert_after": "imun_session_id",
+			"depends_on": "eval:doc.imun_abandono_notificado",
 			"read_only": 1,
 			"no_copy": 1,
 			"description": "Marcado pelo scheduler (rastreio.tasks.detectar_carrinhos_abandonados) para não reprocessar o mesmo carrinho a cada execução.",
