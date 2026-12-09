@@ -21,6 +21,7 @@
 // `*.bundle.js` como entrypoint ESM). `imun_cpf.js` é puro (sem DOM, sem
 // frappe.*), verificado pela task 1.1.
 import { imun_cpf_valido, imun_formatar_cpf } from "./imun_cpf.js";
+import { empurrar_reserva_concluida } from "./reserva_rastreio.js";
 
 // Task 1.3 (spec loja-agendar-em-toda-pagina) — __() client-side (frappe/
 // public/js/frappe/translate.js:13-17, frappe._) lê DIRETO de
@@ -937,14 +938,33 @@ function imun_montar_dialogo_agendamento(params, info, domiciliar_info, preset) 
 	}
 }
 
+// Empurra a conversão e só então segue para o pagamento (callback do GTM ou 1,5 s, o que vier primeiro).
+function imun_rastrear_reserva_e_redirecionar(resultado) {
+	var ido = false;
+	var ir = function () {
+		if (ido || !resultado.payment_url) return;
+		ido = true;
+		window.location.href = resultado.payment_url;
+	};
+	window.dataLayer = window.dataLayer || [];
+	var empurrou = false;
+	try {
+		empurrou = empurrar_reserva_concluida(resultado, window.sessionStorage, window.dataLayer, ir);
+	} catch (e) {
+		empurrou = false;
+	}
+	if (resultado.payment_url) {
+		if (empurrou) setTimeout(ir, 1500);
+		else ir();
+	}
+}
+
 // Sucesso do agendamento — compartilhado entre o caminho direto (logado sem
 // colisão) e o fim do fluxo de colisão de CPF (imun_passo_codigo_vinculo_logado),
 // que devolve o MESMO shape de resultado de criar_agendamento.
 function imun_finalizar_sucesso_agendamento(resultado) {
-	if (resultado.payment_url) {
-		window.location.href = resultado.payment_url;
-		return;
-	}
+	imun_rastrear_reserva_e_redirecionar(resultado);
+	if (resultado.payment_url) return;
 	var mensagem = __(
 		"Seu agendamento ({0}) foi registrado. Nossa equipe entrará em contato para combinar o pagamento.",
 		[resultado.appointment]
@@ -1621,10 +1641,8 @@ function imun_atualizar_aviso_codigo(d3, envio) {
 // numa conta que já existia" (ex.: CPF já cadastrado, ou celular/e-mail já
 // era de um Website User).
 function imun_mensagem_confirmacao_guest(resultado) {
-	if (resultado.payment_url) {
-		window.location.href = resultado.payment_url;
-		return;
-	}
+	imun_rastrear_reserva_e_redirecionar(resultado);
+	if (resultado.payment_url) return;
 	var contaMsg = resultado.conta_criada
 		? __("Criamos sua conta para você acompanhar este e outros agendamentos.")
 		: __("Você entrou na conta que já tinha conosco.");

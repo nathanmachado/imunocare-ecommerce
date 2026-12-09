@@ -275,6 +275,8 @@ jinja = {
 		"imunocare_ecommerce.catalogo.preco_jinja.preco_loja_exibicao",
 		# vitrine-sem-marca 4.1: seletor de apresentação (volume) da página única.
 		"imunocare_ecommerce.catalogo.apresentacoes.imun_apresentacoes",
+		# loja-pronta-para-o-dominio 4.1: contato público lido do Settings.
+		"imunocare_ecommerce.contato.utils.contato_loja",
 	]
 }
 
@@ -286,6 +288,8 @@ jinja = {
 # catalogo.jinja_utils.injetar_mensagens_loja para o porquê do timing
 # (roda depois de context.boot já populado por get_website_settings).
 update_website_context = [
+	# 5.1: antes do injetar_mensagens_loja, que preenche __messages e esconderia o desk.
+	"imunocare_ecommerce.catalogo.jinja_utils.injetar_gtm_consent",
 	"imunocare_ecommerce.catalogo.jinja_utils.injetar_mensagens_loja",
 	# vitrine-sem-marca 1.3: meta description estável (depois do MetaTags/Route Meta).
 	"imunocare_ecommerce.catalogo.jinja_utils.meta_description_vitrine",
@@ -302,6 +306,8 @@ after_install = [
 	"imunocare_ecommerce.identidade.setup.setup_identidade",
 	"imunocare_ecommerce.catalogo.importar_prod.importar_catalogo_prod",
 	"imunocare_ecommerce.catalogo.setup.setup_catalogo",
+	"imunocare_ecommerce.enderecos.setup.setup_rotas",
+	"imunocare_ecommerce.enderecos.setup.setup_redirects",
 	"imunocare_ecommerce.loja.setup.setup_webshop_settings",
 	"imunocare_ecommerce.loja.setup.curar_portal_menu",
 	"imunocare_ecommerce.pagamento.setup.setup_pagamento",
@@ -310,6 +316,7 @@ after_install = [
 	"imunocare_ecommerce.medicos.setup.setup_medicos",
 	"imunocare_ecommerce.landing.setup.setup_landing_pages",
 	"imunocare_ecommerce.rastreio.setup.setup_rastreio",
+	"imunocare_ecommerce.contato.setup.setup_contato",
 ]
 
 # Uninstallation
@@ -338,6 +345,8 @@ after_migrate = [
 	"imunocare_ecommerce.identidade.setup.setup_identidade",
 	"imunocare_ecommerce.catalogo.importar_prod.importar_catalogo_prod",
 	"imunocare_ecommerce.catalogo.setup.setup_catalogo",
+	"imunocare_ecommerce.enderecos.setup.setup_rotas",
+	"imunocare_ecommerce.enderecos.setup.setup_redirects",
 	"imunocare_ecommerce.loja.setup.setup_webshop_settings",
 	"imunocare_ecommerce.loja.setup.curar_portal_menu",
 	"imunocare_ecommerce.pagamento.setup.setup_pagamento",
@@ -346,6 +355,7 @@ after_migrate = [
 	"imunocare_ecommerce.medicos.setup.setup_medicos",
 	"imunocare_ecommerce.landing.setup.setup_landing_pages",
 	"imunocare_ecommerce.rastreio.setup.setup_rastreio",
+	"imunocare_ecommerce.contato.setup.setup_contato",
 ]
 
 # Integration Setup
@@ -420,6 +430,12 @@ doc_events = {
 	"Quotation": {
 		"validate": "imunocare_ecommerce.catalogo.carrinho.bloquear_servico_no_carrinho",
 	},
+	"Website Item": {
+		"before_validate": "imunocare_ecommerce.enderecos.rotas.website_item_before_validate",
+	},
+	"Item Group": {
+		"before_validate": "imunocare_ecommerce.enderecos.rotas.item_group_before_validate",
+	},
 }
 
 # Scheduled Tasks
@@ -473,7 +489,7 @@ override_whitelisted_methods = {
 # Request Events
 # ----------------
 # before_request = ["imunocare_ecommerce.utils.before_request"]
-# after_request = ["imunocare_ecommerce.utils.after_request"]
+after_request = ["imunocare_ecommerce.enderecos.parametros_de_anuncio.acrescentar_parametros_de_anuncio"]
 
 # Job Events
 # ----------

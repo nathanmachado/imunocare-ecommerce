@@ -23,12 +23,19 @@
   "carrinho_abandonado_horas",
   "retencao_eventos_dias",
   "retencao_sessoes_dias",
+  "gtm_container_id",
   "landing_pages_section",
   "protocolo_emagrecimento_appointment_type",
   "verificacao_section",
   "whatsapp_otp_ativo",
   "apresentacoes_section",
-  "apresentacoes_vitrine"
+  "apresentacoes_vitrine",
+  "contato_section",
+  "whatsapp_numero",
+  "whatsapp_mensagem_inicial",
+  "telefone_numero",
+  "endereco_clinica",
+  "horario_atendimento"
  ],
  "fields": [
   {
@@ -138,6 +145,12 @@
    "label": "Retenção de sessões sem conversão (dias)"
   },
   {
+   "fieldname": "gtm_container_id",
+   "fieldtype": "Data",
+   "label": "ID do contêiner GTM",
+   "description": "Formato GTM-XXXXXXX. Vazio: nenhuma tag é carregada no site."
+  },
+  {
    "fieldname": "landing_pages_section",
    "fieldtype": "Section Break",
    "label": "Landing Pages (F9 — Protocolo de Emagrecimento)"
@@ -172,10 +185,45 @@
    "fieldtype": "Table",
    "label": "Apresentações da vitrine",
    "options": "Imunocare Apresentacao Vitrine"
+  },
+  {
+   "fieldname": "contato_section",
+   "fieldtype": "Section Break",
+   "label": "Contato"
+  },
+  {
+   "fieldname": "whatsapp_numero",
+   "fieldtype": "Data",
+   "label": "Número do WhatsApp",
+   "description": "Só dígitos com DDI e DDD, ex.: 5511999999999. Vazio: o botão some do site."
+  },
+  {
+   "fieldname": "whatsapp_mensagem_inicial",
+   "fieldtype": "Small Text",
+   "label": "Mensagem inicial do WhatsApp",
+   "description": "Texto que já vem escrito quando o cliente abre a conversa."
+  },
+  {
+   "fieldname": "telefone_numero",
+   "fieldtype": "Data",
+   "label": "Número de telefone",
+   "description": "Com DDI e DDD, ex.: +551133334444. Vazio: o botão de ligar some."
+  },
+  {
+   "fieldname": "endereco_clinica",
+   "fieldtype": "Small Text",
+   "label": "Endereço da clínica",
+   "description": "Vazio: o endereço não aparece no site."
+  },
+  {
+   "fieldname": "horario_atendimento",
+   "fieldtype": "Small Text",
+   "label": "Horário de atendimento",
+   "description": "Vazio: o horário não aparece no site."
   }
  ],
  "links": [],
- "modified": "2026-07-05 00:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Imunocare Ecommerce",
  "name": "Imunocare Ecommerce Settings",

@@ -10,6 +10,8 @@ informativo com CTA.
 
 from __future__ import annotations
 
+import re
+
 import frappe
 
 _LOG_TITLE = "imunocare_ecommerce.catalogo.jinja_utils"
@@ -345,6 +347,52 @@ def injetar_mensagens_loja(context):
 		boot = context.get("boot")
 		if isinstance(boot, dict) and not boot.get("__messages"):
 			boot["__messages"] = imun_mensagens_loja()
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), _LOG_TITLE)
+
+
+_GTM_ID_RE = re.compile(r"^GTM-[A-Z0-9]+$")
+_GTM_ROTAS_PRIVADAS = ("/me", "/orders", "/invoices", "/addresses", "/area-do-medico", "/app", "/login", "/update-password")
+_CONSENT_NEGADO = "{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'}"
+_CONSENT_CONCEDIDO = "{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'}"
+
+
+def snippet_gtm(container_id):
+	"""Consent Mode v2: default denied -> update se aceito -> GTM. ID inválido = ''."""
+	cid = (container_id or "").strip()
+	if not _GTM_ID_RE.match(cid):
+		return ""
+	return (
+		"<script>window.dataLayer=window.dataLayer||[];"
+		"function gtag(){dataLayer.push(arguments);}"
+		f"gtag('consent','default',Object.assign({_CONSENT_NEGADO},{{wait_for_update:500}}));"
+		"try{var c=window.localStorage.getItem('imun_consent');"
+		f"if(c==='granted'||c==='aceito'){{gtag('consent','update',{_CONSENT_CONCEDIDO});}}}}catch(e){{}}"
+		"(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});"
+		"var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';"
+		"j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);"
+		f"}})(window,document,'script','dataLayer','{cid}');</script>"
+	)
+
+
+def injetar_gtm_consent(context):
+	"""GTM em página pública para visitante e Website User (nunca System User); roda ANTES de injetar_mensagens_loja (que preenche __messages e esconderia o desk)."""
+	try:
+		boot = context.get("boot")
+		if isinstance(boot, dict) and boot.get("__messages"):
+			return
+		if frappe.session.user != "Guest" and frappe.get_cached_value("User", frappe.session.user, "user_type") != "Website User":
+			# Página sem GTM não pode ir ao cache compartilhado com o visitante.
+			context["no_cache"] = 1
+			return
+		# A página de erro (403 em /me) tem path "message": vale também a URL pedida.
+		req = getattr(frappe.local, "request", None)
+		caminhos = {"/" + (c or "").strip("/") for c in (context.get("path"), getattr(req, "path", None))}
+		if any(c == r or c.startswith(r + "/") for c in caminhos for r in _GTM_ROTAS_PRIVADAS):
+			return
+		snippet = snippet_gtm(frappe.db.get_single_value("Imunocare Ecommerce Settings", "gtm_container_id"))
+		if snippet:
+			context["head_html"] = (context.get("head_html") or "") + snippet
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), _LOG_TITLE)
 
