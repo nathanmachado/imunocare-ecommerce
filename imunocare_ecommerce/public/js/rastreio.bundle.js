@@ -10,6 +10,8 @@
 // consentimento estiver pendente ou recusado, este script não grava cookie
 // nenhum, não gera identificador nenhum e não faz nenhuma chamada de rede —
 // "não rastrear" é o comportamento padrão.
+import { decidir, classificar_link, normalizar_escolha, TEXTO_PADRAO } from "./rastreio.js";
+
 (function () {
 	"use strict";
 
@@ -23,6 +25,7 @@
 	var _heartbeatTimer = null;
 
 	function iniciar() {
+		_ligarContatoDataLayer();
 		if (!window.frappe || !frappe.call) {
 			return;
 		}
@@ -30,18 +33,31 @@
 			method: "imunocare_ecommerce.rastreio.api.config",
 			callback: function (r) {
 				_config = (r && r.message) || { ativo: false };
-				if (!_config.ativo) {
-					return;
-				}
-				var consentimento = _lerConsentimento();
-				if (consentimento === "aceito") {
+				var d = decidir(_config.ativo, _config.gtm_container_id, _lerConsentimento());
+				if (d.ligar_interno) {
 					_iniciarRastreio();
-				} else if (!consentimento) {
+				} else if (d.mostrar_aviso) {
 					_exibirBanner();
 				}
-				// consentimento === "recusado" -> não faz nada (não rastreia).
 			},
 		});
+	}
+
+	// Conversão de contato: sempre ligada, independe de aceite (o GTM trata o consent).
+	function _ligarContatoDataLayer() {
+		document.addEventListener("click", function (ev) {
+			var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+			var evento = a ? classificar_link(a.getAttribute("href")) : null;
+			if (evento) {
+				window.dataLayer = window.dataLayer || [];
+				window.dataLayer.push({ event: evento });
+			}
+		});
+	}
+
+	function _gtag() {
+		window.dataLayer = window.dataLayer || [];
+		window.dataLayer.push(arguments);
 	}
 
 	// -------------------------------------------------------------------
@@ -68,45 +84,63 @@
 		if (document.getElementById("imun-consent-banner")) {
 			return;
 		}
-		var texto =
-			(_config && _config.texto_banner) ||
-			__(
-				"Usamos cookies e identificadores anônimos para entender sua navegação e melhorar nossos serviços. Sem seu consentimento, nada é registrado."
-			);
+		var texto = (_config && _config.texto_banner) || __(TEXTO_PADRAO);
 		var politica = (_config && _config.politica_privacidade_url) || "/politica-de-privacidade";
 
 		var $banner = $(
-			'<div id="imun-consent-banner" style="position:fixed;left:0;right:0;bottom:0;z-index:9999;' +
-				"background:#222;color:#fff;padding:14px 20px;font-size:14px;display:flex;" +
-				'flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">' +
-				'<span style="flex:1;min-width:240px;">' +
+			'<div id="imun-consent-banner" role="region" aria-label="' +
+				frappe.utils.escape_html(__("Aviso de cookies")) +
+				'" style="position:fixed;left:0;right:0;bottom:0;z-index:9999;' +
+				"background:#222;color:#fff;padding:8px 16px;font-size:13px;display:flex;" +
+				'flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">' +
+				'<span style="flex:1;min-width:220px;">' +
 				frappe.utils.escape_html(texto) +
 				' <a href="' +
 				politica +
-				'" target="_blank" style="color:#9cf;">' +
-				__("Saiba mais") +
+				'" style="color:#9cf;text-decoration:underline;">' +
+				__("Política de privacidade") +
 				"</a></span>" +
 				'<span style="display:flex;gap:8px;white-space:nowrap;">' +
-				'<button type="button" class="btn btn-sm btn-light imun-consent-recusar">' +
+				'<button type="button" class="btn btn-xs btn-light imun-consent-recusar">' +
 				__("Recusar") +
 				"</button>" +
-				'<button type="button" class="btn btn-sm btn-primary imun-consent-aceitar">' +
+				'<button type="button" class="btn btn-xs btn-primary imun-consent-aceitar">' +
 				__("Aceitar") +
 				"</button>" +
 				"</span></div>"
 		);
-		$("body").append($banner);
+		$("body").append($banner).addClass("imun-consent-aberto");
+		// Foco visível nos botões (o tema pode zerar o outline).
+		$("head").append(
+			"<style>#imun-consent-banner button:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+				"body.imun-consent-aberto{padding-bottom:var(--imun-consent-altura,48px)}</style>"
+		);
+		var altura = $banner.outerHeight();
+		document.documentElement.style.setProperty("--imun-consent-altura", altura + "px");
+
+		function fechar() {
+			$banner.remove();
+			$("body").removeClass("imun-consent-aberto");
+			document.documentElement.style.removeProperty("--imun-consent-altura");
+		}
 
 		$banner.on("click", ".imun-consent-aceitar", function () {
-			_salvarConsentimento("aceito");
-			$banner.remove();
-			_iniciarRastreio(true);
+			_salvarConsentimento("granted");
+			_gtag("consent", "update", {
+				ad_storage: "granted",
+				analytics_storage: "granted",
+				ad_user_data: "granted",
+				ad_personalization: "granted",
+			});
+			fechar();
+			if (_config && _config.ativo) {
+				_iniciarRastreio(true);
+			}
 		});
 		$banner.on("click", ".imun-consent-recusar", function () {
-			_salvarConsentimento("recusado");
-			$banner.remove();
-			// Por opção de design (ver rastreio/api.py): recusa não gera nenhuma
-			// chamada de rede — só o registro local da preferência do usuário.
+			_salvarConsentimento("denied");
+			fechar();
+			// Recusa não cria cookie nem chama a rede: consent segue denied.
 		});
 	}
 
@@ -275,7 +309,7 @@
 	// bloqueante).
 	window.ImunRastreio = {
 		sessionId: function () {
-			return _lerConsentimento() === "aceito" ? _sessionId() : null;
+			return normalizar_escolha(_lerConsentimento()) === "granted" && _config && _config.ativo ? _sessionId() : null;
 		},
 	};
 

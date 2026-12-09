@@ -1,0 +1,33 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Contato{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block header %}{% endblock %}
+
+{% block page_content %}
+{%- set c = contato_loja() -%}
+<div class="imun-contato container" style="max-width:720px;padding:40px 0">
+	<h1>Contato</h1>
+	<p>Fale com a Imunocare pelo canal que preferir.</p>
+	<div class="imun-contato-botoes" style="display:flex;flex-wrap:wrap;gap:12px;margin:20px 0">
+		{%- if c.whatsapp_link %}
+		<a class="btn btn-primary imun-contato-whatsapp" href="{{ c.whatsapp_link | e }}" target="_blank" rel="noopener">WhatsApp</a>
+		{%- endif %}
+		{%- if c.telefone_link %}
+		<a class="btn btn-default imun-contato-telefone" href="{{ c.telefone_link | e }}">Ligar {{ c.telefone_exibicao | e }}</a>
+		{%- endif %}
+	</div>
+	{%- if c.endereco %}
+	<div class="imun-contato-endereco">
+		<h4>Endereço</h4>
+		<p style="white-space:pre-line">{{ c.endereco | e }}</p>
+	</div>
+	{%- endif %}
+	{%- if c.horario %}
+	<div class="imun-contato-horario">
+		<h4>Horário de atendimento</h4>
+		<p style="white-space:pre-line">{{ c.horario | e }}</p>
+	</div>
+	{%- endif %}
+</div>
+{% endblock %}

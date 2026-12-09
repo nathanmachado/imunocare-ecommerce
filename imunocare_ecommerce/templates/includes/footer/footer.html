@@ -53,9 +53,12 @@
 
 			<div class="imun-footer-group">
 				<h4>{{ _("Atendimento") }}</h4>
-				<a href="/contact">{{ _("Fale conosco") }}</a>
+				{%- set ct = contato_loja() %}
+				{%- if ct.whatsapp_link %}<a class="imun-footer-whatsapp" href="{{ ct.whatsapp_link | e }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+				{%- if ct.telefone_link %}<a class="imun-footer-telefone" href="{{ ct.telefone_link | e }}">{{ ct.telefone_exibicao | e }}</a>{% endif %}
+				<a href="/contato">{{ _("Contato") }}</a>
 				<a href="/all-products">{{ _("Ver catálogo") }}</a>
-				<a href="/contact">{{ _("Empresas (B2B)") }}</a>
+				<a href="/contato">{{ _("Empresas (B2B)") }}</a>
 			</div>
 		</div>
 
@@ -64,3 +67,22 @@
 		</div>
 	</div>
 </footer>
+{#- Flutuantes à direita sobem acima do aviso de cookies via --imun-consent-altura. -#}
+{%- set ctf = contato_loja() %}
+{%- if ctf.whatsapp_link or ctf.telefone_link %}
+<style>
+.imun-flutuantes{position:fixed;right:16px;bottom:calc(16px + var(--imun-consent-altura,0px));z-index:1040;display:flex;flex-direction:column;gap:10px}
+.imun-flutuantes a{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.imun-flutuantes .imun-flut-whatsapp{background:#25D366}
+.imun-flutuantes .imun-flut-telefone{background:#003B4A}
+.imun-flutuantes svg{width:26px;height:26px;fill:currentColor}
+</style>
+<div class="imun-flutuantes">
+	{%- if ctf.whatsapp_link %}
+	<a class="imun-flut-whatsapp" href="{{ ctf.whatsapp_link | e }}" target="_blank" rel="noopener" aria-label="Falar pelo WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.05-1.3A10 10 0 1 0 12 2zm5.2 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
+	{%- endif %}
+	{%- if ctf.telefone_link %}
+	<a class="imun-flut-telefone" href="{{ ctf.telefone_link | e }}" aria-label="Ligar para a clínica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></a>
+	{%- endif %}
+</div>
+{%- endif %}

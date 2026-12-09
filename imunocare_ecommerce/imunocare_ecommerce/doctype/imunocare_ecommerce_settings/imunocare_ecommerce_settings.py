@@ -9,8 +9,12 @@ atividade, B/C/D) — só texto editorial.
 
 from __future__ import annotations
 
+import frappe
+import frappe.website.utils
 from frappe.model.document import Document
 
 
 class ImunocareEcommerceSettings(Document):
-	pass
+	def on_update(self):
+		# O GTM entra no head_html cacheado das páginas públicas.
+		frappe.website.utils.clear_cache()

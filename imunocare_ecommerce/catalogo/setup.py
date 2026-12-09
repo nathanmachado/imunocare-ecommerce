@@ -48,6 +48,8 @@ from pathlib import Path
 
 import frappe
 
+from imunocare_ecommerce.enderecos.rotas import rota_da_categoria
+
 # ---------------------------------------------------------------------------
 # Taxonomia da loja
 # ---------------------------------------------------------------------------
@@ -317,7 +319,8 @@ def _migrar_pacotes_para_planos() -> None:
 			frappe.rename_doc("Item Group", "Pacotes", "Planos", force=True)
 			doc = frappe.get_doc("Item Group", "Planos")
 			if doc.route:
-				doc.route = None
+				# rota limpa direto: zerar acionaria o hook de rotas, que registra 301 da rota antiga
+				doc.route = rota_da_categoria(doc)
 				doc.flags.ignore_permissions = True
 				doc.save(ignore_permissions=True)
 		frappe.logger(_LOG_TITLE).info(
@@ -357,7 +360,8 @@ def _renomear_categorias_2026_09() -> None:
 			frappe.rename_doc("Item Group", antigo, novo, force=True)
 			doc = frappe.get_doc("Item Group", novo)
 			if doc.route:
-				doc.route = None
+				# rota limpa direto: zerar acionaria o hook de rotas, que registra 301 da rota antiga
+				doc.route = rota_da_categoria(doc)
 				doc.flags.ignore_permissions = True
 				doc.save(ignore_permissions=True)
 			frappe.logger(_LOG_TITLE).info(
@@ -421,7 +425,7 @@ def _mover_planos_para_vacinas() -> None:
 		return
 	try:
 		doc.parent_item_group = "Vacinas"
-		doc.route = None
+		doc.route = rota_da_categoria(doc)  # não zerar: o hook de rotas geraria 301 da rota antiga
 		doc.flags.ignore_permissions = True
 		doc.save(ignore_permissions=True)
 		frappe.logger(_LOG_TITLE).info(

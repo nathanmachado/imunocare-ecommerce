@@ -62,9 +62,11 @@ _TEXTO_MAX_LEN = 500
 def config() -> dict:
 	"""Config leve e pública para o ``rastreio.js`` decidir se/como inicializar."""
 	if not frappe.db.exists("DocType", "Imunocare Ecommerce Settings"):
-		return {"ativo": False}
+		return {"ativo": False, "gtm_container_id": ""}
 	settings = frappe.get_single("Imunocare Ecommerce Settings")
+	gtm = settings.get("gtm_container_id") or ""
 	return {
+		"gtm_container_id": gtm,
 		"ativo": bool(settings.get("rastreio_ativo", 1)),
 		"politica_privacidade_url": settings.get("politica_privacidade_url") or "/politica-de-privacidade",
 		"texto_banner": settings.get("texto_banner_consentimento") or "",

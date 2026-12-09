@@ -39,7 +39,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import get_system_timezone, get_time, getdate, now_datetime
+from frappe.utils import flt, get_system_timezone, get_time, getdate, now_datetime
 
 _LOG_TITLE = "imunocare_ecommerce.agendamento.booking"
 
@@ -928,9 +928,25 @@ def criar_agendamento(
 	if cobranca:
 		resultado.update(cobranca)
 
+	valor = _valor_da_reserva(resultado.get("sales_invoice"), wi.get("item_code"))
+	if valor is not None:
+		resultado["valor"] = valor
+
 	_registrar_conversao_funil(pa, session_id)
 
 	return resultado
+
+
+def _valor_da_reserva(sales_invoice: str | None, item_code: str | None) -> float | None:
+	"""Valor do evento de conversão: fatura se houver, senão o preço da lista da loja (o da página do produto)."""
+	if sales_invoice:
+		return flt(frappe.db.get_value("Sales Invoice", sales_invoice, "grand_total"))
+	if not item_code:
+		return None
+	from imunocare_ecommerce.catalogo.preco_jinja import _preco_da_lista
+
+	preco = _preco_da_lista(item_code)
+	return flt(preco) if preco else None
 
 
 def _registrar_conversao_funil(pa, session_id: str | None) -> None:
