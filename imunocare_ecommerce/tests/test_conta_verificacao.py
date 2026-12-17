@@ -1943,6 +1943,42 @@ class TestRegressaoCriarAgendamento(FrappeTestCase):
 			criar_agendamento(appointment_date="2030-01-10", appointment_time="09:00:00")
 
 
+class TestDomiciliarRecusadoSemConsumirCodigo(FrappeTestCase):
+	"""Decisão 4 de taxa-domiciliar-na-reserva: a recusa vem antes de conferir()."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		from imunocare_ecommerce.tests.test_booking import produto_agendavel
+
+		cls.sem_chave = produto_agendavel("TESTE-DOM-VISIT", 0)
+
+	def setUp(self):
+		from imunocare_ecommerce.tests.test_booking import ligar_domiciliar
+
+		ligar_domiciliar(self)
+		frappe.local.request = frappe._dict(method="POST")
+		frappe.local.request_ip = _IP_TESTE
+		for metodo in ("confirmar_codigo_e_agendar", "confirmar_codigo_e_vincular_logado"):
+			frappe.cache.delete(frappe.cache.make_key(f"imun_rl:imunocare_ecommerce.conta.verificacao.{metodo}:{_IP_TESTE}"))
+		self.addCleanup(frappe.set_user, frappe.session.user)
+
+	def _recusa_e_codigo_continua_valido(self, funcao):
+		token = _token()
+		c = mod_codigo.emitir(token, {"cpf": "39053344705"})
+		with self.assertRaisesRegex(frappe.ValidationError, "não tem atendimento em casa"):
+			funcao(codigo=c, verificacao_id=token, appointment_date="2030-07-01", appointment_time="09:00:00",
+				item_code=self.sem_chave, modalidade="Domiciliar")
+		self.assertEqual(mod_codigo.conferir(token, c)["cpf"], "39053344705")
+
+	def test_visitante_novo(self):
+		frappe.set_user("Guest")
+		self._recusa_e_codigo_continua_valido(verificacao.confirmar_codigo_e_agendar)
+
+	def test_logado_que_vincula(self):
+		self._recusa_e_codigo_continua_valido(verificacao.confirmar_codigo_e_vincular_logado)
+
+
 class TestConfirmarCodigoEVincularLogado(FrappeTestCase):
 	"""Tarefa B do spec 2026-09-03-cadastro-paciente-portal-e-colisao-cpf.md —
 	o "lado B" do fluxo de colisão de CPF: ``agendamento.booking.criar_agendamento``

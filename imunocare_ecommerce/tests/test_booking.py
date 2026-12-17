@@ -13,7 +13,8 @@ from frappe import _
 from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.agendamento import booking
-from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
+from imunocare_ecommerce.agendamento import domiciliar
+from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo, servico_com_saldo, website_item_publicado
 
 
 def _apagar_definitivamente(doctype: str, name: str) -> None:
@@ -898,3 +899,72 @@ class TestColisaoCPFUsuarioLogado(FrappeTestCase):
 		self.assertEqual(
 			frappe.db.get_value("Patient", patient_do_dono.name, "user_id"), dono
 		)
+
+
+def produto_agendavel(prefixo: str, permite_domiciliar: int) -> str:
+	"""Item com saldo + Website Item agendável; devolve o item_code. Vive até o rollback da classe."""
+	tipo = frappe.get_doc({"doctype": "Appointment Type", "appointment_type": f"{prefixo} {frappe.generate_hash(length=6)}",
+		"allow_booking_for": "Practitioner", "default_duration": 15}).insert(ignore_permissions=True).name
+	prof = frappe.get_doc({"doctype": "Healthcare Practitioner", "first_name": prefixo, "status": "Active"}).insert(
+		ignore_permissions=True, ignore_mandatory=True).name
+	item = servico_com_saldo(f"{prefixo}-{frappe.generate_hash(length=6)}")[0]
+	frappe.db.set_value("Item", item, "imun_permite_domiciliar", permite_domiciliar)
+	website_item_publicado(item, imun_appointment_type=tipo, imun_practitioner=prof)
+	return item
+
+
+def ligar_domiciliar(testcase, ativo: int = 1) -> None:
+	"""Settings com o domiciliar ligado/desligado; restaura no cleanup."""
+	s = "Imunocare Ecommerce Settings"
+	antes = frappe.db.get_single_value(s, "domiciliar_ativo"), frappe.db.get_single_value(s, "taxa_domiciliar")
+	frappe.db.set_single_value(s, {"domiciliar_ativo": ativo, "taxa_domiciliar": 50})
+	testcase.addCleanup(frappe.db.set_single_value, s, {"domiciliar_ativo": antes[0], "taxa_domiciliar": antes[1]})
+
+
+class TestModalidadeDomiciliar(FrappeTestCase):
+	"""Decisões 3 e 4 de taxa-domiciliar-na-reserva: a chave é do Item e o servidor recusa."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.sem_chave = produto_agendavel("TESTE-DOM-NAO", 0)
+		cls.com_chave = produto_agendavel("TESTE-DOM-SIM", 1)
+
+	def setUp(self):
+		ligar_domiciliar(self)
+
+	def _criar(self, item_code, modalidade):
+		return booking.criar_agendamento("2030-01-10", "09:00:00", item_code=item_code, modalidade=modalidade)
+
+	def test_item_sem_chave_recusa_domiciliar(self):
+		for modalidade in ("Domiciliar", "domicilio"):
+			with self.assertRaisesRegex(frappe.ValidationError, "não tem atendimento em casa"):
+				self._criar(self.sem_chave, modalidade)
+
+	def test_item_com_chave_aceita(self):
+		domiciliar._validar_modalidade(self.com_chave, "Domiciliar")
+		domiciliar._validar_modalidade(self.sem_chave, "Na clínica")
+
+	def test_settings_desligado_recusa(self):
+		ligar_domiciliar(self, 0)
+		with self.assertRaisesRegex(frappe.ValidationError, "não tem atendimento em casa"):
+			self._criar(self.com_chave, "Domiciliar")
+
+	def test_modalidade_normalizada(self):
+		self.assertEqual(domiciliar.modalidade_normalizada(" Domicílio "), "Domiciliar")
+		self.assertEqual(domiciliar.modalidade_normalizada(None), "Na clínica")
+
+	def test_info_devolve_ativo_e_preco(self):
+		alvo = "imunocare_ecommerce.catalogo.preco_jinja._preco_da_lista"
+		with patch(alvo, return_value=120):
+			r = domiciliar.info_domiciliar_agendamento(self.com_chave)
+		self.assertTrue(r["ativo"])
+		self.assertEqual(r["preco"], 120)
+		self.assertTrue(r["preco_fmt"])
+		with patch(alvo, return_value=None):
+			r = domiciliar.info_domiciliar_agendamento(self.com_chave)
+		self.assertTrue(r["ativo"])
+		self.assertIsNone(r["preco"])
+		self.assertIsNone(r["preco_fmt"])
+		self.assertFalse(domiciliar.info_domiciliar_agendamento(self.sem_chave)["ativo"])
+		self.assertFalse(domiciliar.info_domiciliar_agendamento(None, "qualquer tipo")["ativo"])

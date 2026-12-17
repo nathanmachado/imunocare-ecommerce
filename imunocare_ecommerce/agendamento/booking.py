@@ -854,6 +854,9 @@ def criar_agendamento(
 		)
 
 	wi, appointment_type = _resolver_agendavel(item_code, appointment_type)
+	from imunocare_ecommerce.agendamento.domiciliar import _validar_modalidade, modalidade_normalizada
+
+	_validar_modalidade(wi.get("item_code"), modalidade)
 	exige_receita = _item_exige_receita(wi.item_code)
 	if exige_receita and not frappe.utils.sbool(receita_confirmada):
 		frappe.throw(
@@ -901,7 +904,7 @@ def criar_agendamento(
 	if session_id and meta_pa.has_field("imun_session_id"):
 		pa.imun_session_id = session_id
 
-	modalidade_domiciliar = (modalidade or "").strip().lower() in ("domiciliar", "domicilio", "domicílio")
+	modalidade_domiciliar = modalidade_normalizada(modalidade) == "Domiciliar"
 	if meta_pa.has_field("imun_modalidade"):
 		# O Select imun_modalidade (imunocare_clinic_ext) só aceita
 		# "Clínica"/"Domiciliar" (MODALIDADE_OPTIONS). Gravar "Na Clínica" aqui
