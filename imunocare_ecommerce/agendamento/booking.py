@@ -938,7 +938,7 @@ def criar_agendamento(
 		if modalidade_domiciliar:
 			from imunocare_ecommerce.agendamento.domiciliar import info_domiciliar
 
-			valor += info_domiciliar()["taxa"]
+			valor = flt(valor + flt(info_domiciliar()["taxa"]), 2)
 		resultado["valor"] = valor
 
 	_registrar_conversao_funil(pa, session_id)
