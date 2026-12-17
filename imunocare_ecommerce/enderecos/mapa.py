@@ -5,8 +5,8 @@ import frappe
 # Aprovado pelo dono em 2026-12-08; cada slug vale para /product/ e /produto/.
 SLUGS_DE_PRODUTO = {
 	"hpv-nona": "APL-HPV9",
-	"combo3-hpv": "Protocolo HPV9 - 3 doses",
-	"combo2-hpv": "APL-HPV9",
+	"combo3-hpv": "PLANO-HPV9-TRES-DOSES",
+	"combo2-hpv": "PLANO-HPV9-TRES-DOSES",
 	"herpeszoster": "APL-SHING",
 	"combo-herpes-zoster-2-doses": "PLANO-HERPES-ZOSTER",
 	"dengue": "APL-DENGUE",

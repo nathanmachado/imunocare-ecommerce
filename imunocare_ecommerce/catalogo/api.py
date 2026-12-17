@@ -57,6 +57,7 @@ def get_product_filter_data_loja(query_args=None) -> dict:
 	resultado = get_product_filter_data(query_args=query_args)
 	itens = resultado.get("items") or []
 	_enriquecer_com_sinal_servico(itens)
+	_enriquecer_com_disponivel(itens)
 	_enriquecer_com_exige_receita(itens)
 	_enriquecer_com_preco_loja(itens)
 	_ocultar_nome_do_erp(itens)
@@ -168,6 +169,19 @@ def _enriquecer_com_sinal_servico(items: list) -> None:
 			sinal = {"servico": False, "appointment_type": None}
 		item["imun_servico"] = 1 if sinal["servico"] else 0
 		item["imun_appointment_type"] = sinal["appointment_type"]
+
+
+def _enriquecer_com_disponivel(items: list) -> None:
+	"""``imun_disponivel`` (0/1) pela regra da página (disponibilidade-pelo-estoque), em lote."""
+	from imunocare_ecommerce.catalogo.disponibilidade import paginas_disponiveis
+
+	try:
+		disp = paginas_disponiveis({i["name"]: i.get("item_code") for i in items})
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), "imunocare_ecommerce.catalogo.api")
+		disp = {}
+	for item in items:
+		item["imun_disponivel"] = 0 if disp.get(item["name"]) is False else 1  # falha = não esconde o Agendar
 
 
 # ---------------------------------------------------------------------------

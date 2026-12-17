@@ -4,6 +4,8 @@ function imun_aplicar_apresentacao(radio, raiz) {
 	var pagina = raiz.querySelector(".imun-product-page");
 	if (pagina) {
 		pagina.setAttribute("data-imun-item-code", radio.value);
+		pagina.setAttribute("data-imun-disponivel", radio.getAttribute("data-disponivel") === "0" ? "0" : "1");
+		raiz.dispatchEvent(new Event("imun-disponibilidade"));
 	}
 	raiz.querySelectorAll(".btn-add-to-cart").forEach(function (btn) {
 		btn.setAttribute("data-item-code", radio.value);

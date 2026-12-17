@@ -7,6 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.tests.test_booking import _apagar_definitivamente
+from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
 from imunocare_ecommerce.tests.test_preco_vitrine_render import _bloco, _ctx_pagina
 
 _SETTINGS = "Imunocare Ecommerce Settings"
@@ -34,6 +35,7 @@ class TestApresentacoesVitrine(FrappeTestCase):
 			code = f"TESTE-APR-{cls._tag}-{k}"
 			cls._itens[k] = frappe.get_doc({"doctype": "Item", "item_code": code, "item_name": code,
 				"item_group": grupo, "stock_uom": "Nos"}).insert(ignore_permissions=True, ignore_mandatory=True)
+			ligar_insumo(code)
 		cls._wi = frappe.get_doc({"doctype": "Website Item", "item_code": cls._itens["PADRAO"].name,
 			"web_item_name": "Pagina Teste", "item_name": "Pagina Teste", "published": 1,
 			"imun_appointment_type": cls._at.name, "imun_practitioner": cls._prof.name}).insert(ignore_permissions=True, ignore_mandatory=True)
@@ -92,6 +94,14 @@ class TestApresentacoesVitrine(FrappeTestCase):
 		self.assertEqual(wi.item_code, self._itens["GRANDE"].name)
 		self.assertTrue(booking.info_agendamento(self._itens["GRANDE"].name)["agendavel"])
 
+	def test_apresentacao_zerada_recusa_e_a_outra_segue(self):
+		bin_ = frappe.db.get_value("Bin", {"item_code": f"{self._itens['GRANDE'].name}-INS"})
+		frappe.db.set_value("Bin", bin_, "actual_qty", 0)
+		self.addCleanup(frappe.db.set_value, "Bin", bin_, "actual_qty", 1)
+		with self.assertRaises(frappe.ValidationError):
+			booking._resolver_agendavel(self._itens["GRANDE"].name, None)
+		self.assertTrue(booking.info_agendamento(self._itens["PADRAO"].name)["agendavel"])
+
 	def test_agendamento_recusa_item_fora_da_configuracao(self):
 		with self.assertRaises(frappe.ValidationError):
 			booking._resolver_agendavel(self._itens["OUTRO"].name, None)
@@ -102,3 +112,18 @@ class TestApresentacoesVitrine(FrappeTestCase):
 		grande = self._itens["GRANDE"].name
 		self.assertIn(f'data-imun-item-code="{grande}"', html)
 		self.assertIn(f'data-item-code="{grande}"\n\t\t\t\t\t\tclass="btn btn-primary btn-add-to-cart', html)
+
+	def test_opcoes_levam_disponivel_e_padrao_zerado_cede_a_outra(self):
+		from imunocare_ecommerce.catalogo.apresentacoes import imun_apresentacoes
+
+		doc = frappe._dict(name=self._wi.name)
+		with patch("imunocare_ecommerce.catalogo.apresentacoes.preco_loja_exibicao", _exib):
+			opcoes = imun_apresentacoes(doc)
+			self.assertEqual([o["disponivel"] for o in opcoes], [True, True])
+			self.assertEqual([o["selecionado"] for o in opcoes], [False, True])  # padrão = GRANDE
+			bin_ = frappe.db.get_value("Bin", {"item_code": f"{self._itens['GRANDE'].name}-INS"})
+			frappe.db.set_value("Bin", bin_, "actual_qty", 0)
+			self.addCleanup(frappe.db.set_value, "Bin", bin_, "actual_qty", 1)
+			opcoes = imun_apresentacoes(doc)
+		self.assertEqual([o["disponivel"] for o in opcoes], [True, False])
+		self.assertEqual([o["selecionado"] for o in opcoes], [True, False])

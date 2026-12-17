@@ -13,6 +13,7 @@ from frappe import _
 from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.agendamento import booking
+from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
 
 
 def _apagar_definitivamente(doctype: str, name: str) -> None:
@@ -272,6 +273,7 @@ class TestInfoAgendamentoItemTrazBootDatas(FrappeTestCase):
 				"stock_uom": "Nos",
 			}
 		).insert(ignore_permissions=True, ignore_mandatory=True)
+		ligar_insumo(cls._item_code)
 
 		cls._website_item = frappe.get_doc(
 			{
@@ -301,6 +303,24 @@ class TestInfoAgendamentoItemTrazBootDatas(FrappeTestCase):
 		self.assertEqual(r["time_zone"]["system"], frappe.utils.get_system_timezone())
 		self.assertIn("date_format", r)
 		self.assertIn("time_format", r)
+
+	def _zerar_saldo(self):
+		bin_ = frappe.db.get_value("Bin", {"item_code": f"{self._item_code}-INS"})
+		frappe.db.set_value("Bin", bin_, "actual_qty", 0)
+		self.addCleanup(frappe.db.set_value, "Bin", bin_, "actual_qty", 1)
+
+	def test_sem_estoque_recusa_horarios_e_agendamento_e_sinaliza(self):
+		self._zerar_saldo()
+		with self.assertRaises(frappe.ValidationError):
+			booking.get_horarios("2030-01-10", item_code=self._item_code)
+		with self.assertRaises(frappe.ValidationError):
+			booking.criar_agendamento("2030-01-10", "09:00:00", item_code=self._item_code)
+		self.assertEqual(booking.info_agendamento(self._item_code), {"agendavel": False, "sem_estoque": True})
+
+	def test_sem_estoque_nao_afeta_agendamento_por_tipo_direto(self):
+		self._zerar_saldo()
+		_wi, tipo = booking._resolver_agendavel(None, self._appointment_type.name)
+		self.assertEqual(tipo, self._appointment_type.name)
 
 
 class TestCadastroCompletoParaUsuarioLogado(FrappeTestCase):

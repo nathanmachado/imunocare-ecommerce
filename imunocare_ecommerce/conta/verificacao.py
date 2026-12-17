@@ -664,10 +664,12 @@ def confirmar_codigo_e_agendar(
 	modalidade: str | None = None,
 	session_id: str | None = None,
 ) -> dict:
-	from imunocare_ecommerce.agendamento.booking import criar_agendamento
+	from imunocare_ecommerce.agendamento.booking import _resolver_agendavel, criar_agendamento
 	from imunocare_ecommerce.conta.codigo import conferir
 
 	verificacao_id = _validar_verificacao_id(verificacao_id)
+	if item_code or appointment_type:
+		_resolver_agendavel(item_code, appointment_type)  # recusa (ex.: sem estoque) antes de queimar o código
 	dados = conferir(verificacao_id, codigo)
 	_exigir_adulto(dados)
 

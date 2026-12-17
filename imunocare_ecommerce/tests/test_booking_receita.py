@@ -39,6 +39,7 @@ from frappe.tests.utils import FrappeTestCase
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.conta import codigo as mod_codigo
 from imunocare_ecommerce.conta import verificacao
+from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
 
 _IP_TESTE = "203.0.113.77"
 
@@ -127,6 +128,7 @@ class _BaseComItemAgendavel(FrappeTestCase):
 				"imun_exige_receita": 1,
 			}
 		).insert(ignore_permissions=True, ignore_mandatory=True)
+		ligar_insumo(cls._item_code_marcado)
 		cls._wi_marcado = frappe.get_doc(
 			{
 				"doctype": "Website Item",
@@ -149,6 +151,7 @@ class _BaseComItemAgendavel(FrappeTestCase):
 				"stock_uom": "Nos",
 			}
 		).insert(ignore_permissions=True, ignore_mandatory=True)
+		ligar_insumo(cls._item_code_livre)
 		cls._wi_livre = frappe.get_doc(
 			{
 				"doctype": "Website Item",

@@ -52,3 +52,16 @@ class TestInjetarMensagensLoja(FrappeTestCase):
 			"boot do desk (/app) já vem com __messages completo — não pode "
 			"ser sobrescrito pelo dicionário de ~77 chaves da loja",
 		)
+
+
+class TestSinalServicoDisponivel(FrappeTestCase):
+	def test_chave_disponivel_pelo_saldo(self):
+		from imunocare_ecommerce.catalogo.jinja_utils import imun_sinal_servico
+		from imunocare_ecommerce.tests.utils_disponibilidade import servico_com_saldo, website_item_publicado
+
+		t = frappe.generate_hash(length=6).upper()
+		for sufixo, qtd, esperado in (("COM", 1, True), ("SEM", 0, False)):
+			s = servico_com_saldo(f"T-SIN-{t}-{sufixo}", qtd)[0]
+			wi = website_item_publicado(s)
+			doc = frappe._dict(name=wi, item_code=s)
+			self.assertIs(imun_sinal_servico(doc)["disponivel"], esperado)

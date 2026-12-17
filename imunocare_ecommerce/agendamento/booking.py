@@ -190,6 +190,10 @@ def _item_agendavel(item_code: str) -> tuple["frappe._dict", str]:
 		frappe.throw(
 			_("Este serviço não é agendado por profissional; contate a clínica para agendar.")
 		)
+	from imunocare_ecommerce.catalogo.disponibilidade import disponivel
+
+	if not disponivel(wi.item_code):
+		frappe.throw(_("Este produto está sem estoque no momento."))
 	return wi, wi.imun_appointment_type
 
 
@@ -376,7 +380,9 @@ def info_agendamento(item_code: str) -> dict:
 		_wi, appointment_type = _item_agendavel(item_code)
 		practitioner = _resolver_practitioner(wi)
 	except frappe.exceptions.ValidationError:
-		return {"agendavel": False}
+		from imunocare_ecommerce.catalogo.disponibilidade import disponivel
+
+		return {"agendavel": False, **({} if disponivel(wi.item_code) else {"sem_estoque": True})}
 
 	resultado = {
 		"agendavel": True,

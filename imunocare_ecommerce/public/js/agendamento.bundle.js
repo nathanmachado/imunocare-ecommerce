@@ -245,6 +245,10 @@ function imun_decidir_botao_pagina_item() {
 	if (!sinalServico) {
 		return;
 	}
+	if ($productPage.attr("data-imun-disponivel") === "0") {
+		imun_mostrar_sem_estoque();
+		return;
+	}
 
 	// Confirmação/validação completa no backend (agendamento.booking já sabe
 	// se o Appointment Type/profissional realmente funcionam) — só ENTÃO
@@ -257,6 +261,10 @@ function imun_decidir_botao_pagina_item() {
 		args: { item_code: item_code },
 		callback: function (r) {
 			var info = r.message;
+			if (info && info.sem_estoque) {
+				imun_mostrar_sem_estoque();
+				return;
+			}
 			if (!info || !info.agendavel) {
 				return;
 			}
@@ -265,6 +273,28 @@ function imun_decidir_botao_pagina_item() {
 		},
 	});
 }
+
+function imun_mostrar_sem_estoque() {
+	imun_esconder_botao_nativo_pagina();
+	$(".imun-btn-agendar").addClass("d-none");
+	var $host = $(".item-cart").first();
+	if ($host.length && !$host.find(".imun-sem-estoque").length) {
+		$host.append('<div class="imun-sem-estoque">' + __("Sem estoque") + "</div>");
+	}
+}
+
+// apresentacoes.bundle.js avisa a troca de opção pelo atributo + evento (bundles não compartilham funções).
+document.addEventListener("imun-disponibilidade", function () {
+	$(".imun-sem-estoque").remove();
+	var $agendar = $(".imun-btn-agendar");
+	if ($(".imun-product-page").first().attr("data-imun-disponivel") === "0") {
+		imun_mostrar_sem_estoque();
+	} else if ($agendar.length) {
+		$agendar.removeClass("d-none");
+	} else {
+		imun_decidir_botao_pagina_item();
+	}
+});
 
 function imun_esconder_botao_nativo_pagina() {
 	// item_add_to_cart.html (webshop, upstream): ".btn-add-to-cart" ("Add to
@@ -389,6 +419,9 @@ function imun_html_badge_receita() {
 }
 
 function imun_html_botao_agendar_card(item) {
+	if (item.imun_disponivel === 0) {
+		return '<div class="imun-sem-estoque">' + __("Sem estoque") + "</div>";
+	}
 	return (
 		'<div class="btn btn-sm btn-primary w-100 mt-2 imun-btn-agendar-card" ' +
 		'data-item-code="' +

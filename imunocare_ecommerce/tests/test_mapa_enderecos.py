@@ -30,6 +30,10 @@ class TestMapaEnderecos(FrappeTestCase):
 		self.assertEqual(len(urls), 2 * len(mapa.SLUGS_DE_PRODUTO) + len(mapa.URLS_AVULSAS))
 		self.assertFalse([u for u in urls if u.startswith("/") or u.endswith("/")])
 
+	def test_combos_hpv_apontam_para_o_plano_de_tres_doses(self):
+		self.assertEqual(mapa.SLUGS_DE_PRODUTO["combo3-hpv"], "PLANO-HPV9-TRES-DOSES")
+		self.assertEqual(mapa.SLUGS_DE_PRODUTO["combo2-hpv"], "PLANO-HPV9-TRES-DOSES")
+
 	def test_resolve_publicado_e_despublicado_e_lista_sem_website_item(self):
 		pub, rota_pub = self._wi(1, f"Pub {frappe.generate_hash(length=5)}")
 		desp, rota_desp = self._wi(0, f"Desp {frappe.generate_hash(length=5)}")

@@ -754,6 +754,8 @@ def secoes_para_home(limite_por_secao: int = 4) -> list[dict]:
 	if not frappe.db.exists("DocType", "Website Item"):
 		return []
 
+	from imunocare_ecommerce.catalogo.disponibilidade import paginas_disponiveis
+
 	price_list = frappe.db.get_single_value("Webshop Settings", "price_list") or "Venda Padrão"
 	secoes: list[dict] = []
 
@@ -803,6 +805,7 @@ def secoes_para_home(limite_por_secao: int = 4) -> list[dict]:
 				precos[row.item_code] = row.price_list_rate
 
 		route = frappe.db.get_value("Item Group", nome_secao, "route")
+		disp = paginas_disponiveis({wi.name: wi.item_code for wi in website_items})
 		itens = [
 			{
 				"nome": wi.web_item_name or wi.item_code,
@@ -810,6 +813,7 @@ def secoes_para_home(limite_por_secao: int = 4) -> list[dict]:
 				"preco": precos.get(wi.item_code),
 				"imagem": wi.website_image or wi.thumbnail,
 				"descricao": wi.short_description,
+				"imun_disponivel": 1 if disp[wi.name] else 0,
 				# REDESIGN 2026-09-04 (protótipo; cards com foto desde 2026-11-10): selo "Mais
 				# agendada" é uma curadoria MANUAL do dono (``destaque: true``
 				# em catalogo_loja.json, ver ``_mapa_destaque``) — nunca
