@@ -20,7 +20,7 @@
 				<label class="imun-apresentacao btn btn-light mr-2 mb-1">
 					<input type="radio" class="sr-only" name="imun-apresentacao" value="{{ o.item_code | e }}"
 						data-texto-pix="{{ o.texto_pix | e }}" data-texto-parcelado="{{ o.texto_parcelado | e }}"
-						data-pix="{{ o.pix }}" {% if o.selecionado %}checked{% endif %}>
+						data-pix="{{ o.pix }}" data-disponivel="{{ 1 if o.disponivel else 0 }}" {% if o.selecionado %}checked{% endif %}>
 					<span>{{ o.rotulo | e }}</span>
 				</label>
 				{% endfor %}

@@ -9,10 +9,11 @@ _SETTINGS = "Imunocare Ecommerce Settings"
 _FILHA = "Imunocare Apresentacao Vitrine"
 
 
-def _linhas(website_item=None, item_code=None):
+def linhas_apresentacao(website_item=None, item_code=None):
+	"""Linhas da configuração; `website_item` aceita um nome ou uma lista (lote)."""
 	filtros = {"parent": _SETTINGS, "parenttype": _SETTINGS}
 	if website_item:
-		filtros["website_item"] = website_item
+		filtros["website_item"] = ["in", website_item] if isinstance(website_item, (list, tuple, set)) else website_item
 	if item_code:
 		filtros["item_code"] = item_code
 	return frappe.get_all(
@@ -24,16 +25,21 @@ def pagina_da_apresentacao(item_code) -> str | None:
 	"""Website Item (página única) a que o item pertence na configuração, ou None."""
 	if not item_code:
 		return None
-	linhas = _linhas(item_code=item_code)
+	linhas = linhas_apresentacao(item_code=item_code)
 	return linhas[0].website_item if linhas else None
 
 
 def imun_apresentacoes(doc) -> list[dict]:
 	"""Opções do seletor da página `doc`; [] com menos de 2 linhas (página como sempre foi)."""
-	linhas = _linhas(website_item=getattr(doc, "name", None)) if getattr(doc, "name", None) else []
+	linhas = linhas_apresentacao(website_item=getattr(doc, "name", None)) if getattr(doc, "name", None) else []
 	if len(linhas) < 2:
 		return []
+	from imunocare_ecommerce.catalogo.disponibilidade import disponibilidade
+
+	disp = disponibilidade([l.item_code for l in linhas])
 	padrao = next((l.item_code for l in linhas if l.padrao), linhas[0].item_code)
+	if not disp[padrao]:  # padrão zerado: abre numa apresentação com saldo, se houver
+		padrao = next((l.item_code for l in linhas if disp[l.item_code]), padrao)
 	opcoes = []
 	for l in linhas:
 		exib = preco_loja_exibicao(l.item_code)
@@ -49,6 +55,7 @@ def imun_apresentacoes(doc) -> list[dict]:
 				"texto_pix": pix,
 				"texto_parcelado": parcelado,
 				"pix": exib["pix"] if exib else "",
+				"disponivel": disp[l.item_code],
 				"selecionado": l.item_code == padrao,
 			}
 		)

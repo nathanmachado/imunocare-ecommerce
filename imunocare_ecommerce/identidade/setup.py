@@ -822,6 +822,21 @@ a:hover {{ color: var(--imun-ciano-ink); }}
 	border: 1.5px solid var(--imun-line-2);
 }}
 .imun-card:hover .imun-card-go-ghost {{ border-color: var(--imun-ciano); }}
+// Tarja "Sem estoque" no lugar do Agendar (card, listagem e página) — cinza, não é link.
+.imun-sem-estoque {{
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 600;
+	font-size: .86rem;
+	color: var(--imun-muted);
+	background: #eceff1;
+	padding: 9px 15px;
+	border-radius: 999px;
+	white-space: nowrap;
+	cursor: default;
+}}
+.item-cart .imun-sem-estoque, .imun-btn-agendar-card.imun-sem-estoque {{ display: flex; width: 100%; margin-top: .5rem; }}
 
 // ---- Pills (status/categoria) — SEM coral (REDESIGN 2026-09-04: o antigo
 //      "accent" laranja virou wash de ciano, mesma linguagem do resto). -----

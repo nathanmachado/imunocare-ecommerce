@@ -53,6 +53,7 @@
 <div class="imun-product-page"
 	data-imun-servico="{{ 1 if imun_sinal.servico else 0 }}"
 	data-imun-appointment-type="{{ imun_sinal.appointment_type or '' }}"
+	data-imun-disponivel="{{ 1 if imun_sinal.disponivel else 0 }}"
 	data-imun-exige-receita="{{ 1 if imun_receita else 0 }}"
 	data-imun-item-code="{{ imun_sel.item_code if imun_sel else doc.item_code }}">
 	<span class="imun-eyebrow">Produto</span>

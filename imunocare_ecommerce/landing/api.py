@@ -15,6 +15,8 @@ import json
 
 import frappe
 
+from imunocare_ecommerce.catalogo.disponibilidade import disponivel_pagina
+
 _LOG_TITLE = "imunocare_ecommerce.landing.api"
 
 # Seções de saúde recebem também o tipo MedicalWebPage (schema.org), além de
@@ -85,7 +87,7 @@ def _build(route: str) -> dict | None:
 			"priceCurrency": frappe.get_cached_value("Company", _company(), "default_currency")
 			or "BRL",
 			"price": preco,
-			"availability": "https://schema.org/InStock",
+			"availability": "https://schema.org/InStock" if disponivel_pagina(item.name) else "https://schema.org/OutOfStock",
 			"url": url,
 			"seller": {"@type": "Organization", "name": loja},
 		}

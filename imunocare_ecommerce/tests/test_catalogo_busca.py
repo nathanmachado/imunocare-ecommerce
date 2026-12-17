@@ -298,3 +298,19 @@ class TestListagemSemNomeDoErp(FrappeTestCase):
 
 	def test_busca_sem_nome_do_erp(self):
 		self._confere(self._item(search=self._termo))
+
+
+class TestGetProductFilterDataLojaDisponivel(FrappeTestCase):
+	"""disponibilidade-pelo-estoque 3.1: ``imun_disponivel`` por card, pela regra da página."""
+
+	def test_com_saldo_1_sem_saldo_0(self):
+		from imunocare_ecommerce.tests.utils_disponibilidade import servico_com_saldo, website_item_publicado
+
+		t = frappe.generate_hash(length=6).upper()
+		com = servico_com_saldo(f"T-DISP-{t}-COM", 1)[0]
+		sem = servico_com_saldo(f"T-DISP-{t}-SEM", 0)[0]
+		itens = [{"name": website_item_publicado(c), "item_code": c} for c in (com, sem)]
+		from imunocare_ecommerce.catalogo.api import _enriquecer_com_disponivel
+
+		_enriquecer_com_disponivel(itens)
+		self.assertEqual([i["imun_disponivel"] for i in itens], [1, 0])

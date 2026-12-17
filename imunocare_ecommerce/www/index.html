@@ -171,7 +171,11 @@
 						{% else %}
 						<div class="imun-card-price" style="font-size:1rem; color:var(--imun-muted);">Sob consulta</div>
 						{% endif %}
+						{% if item.imun_disponivel == 0 %}
+						<span class="imun-sem-estoque">Sem estoque</span>
+						{% else %}
 						<span class="imun-card-go{{ '' if item.preco_fmt else ' imun-card-go-ghost' }}">Agendar</span>
+						{% endif %}
 					</div>
 				</a>
 				{% endfor %}
