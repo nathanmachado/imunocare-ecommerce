@@ -522,13 +522,7 @@ function imun_abrir_dialogo_agendamento(params, info, preset) {
 	// frappe.ui.Dialog — cobre TODOS os chamadores desta função (ver
 	// imun_garantir_dialog acima).
 	imun_garantir_dialog().then(function () {
-		// F3 (evoluído na Atividade 542-dep / Feature 72): modalidade "Na clínica
-		// x Domiciliar" — consome ``info_domiciliar_agendamento`` (elegibilidade
-		// POR SERVIÇO: só oferece Domiciliar quando o Appointment Type do item
-		// tiver ``imun_permite_domiciliar=1``, lido defensivamente — ver
-		// ``agendamento/domiciliar.py``). Antes desta atividade a elegibilidade
-		// era só o flag GLOBAL da loja (``info_domiciliar()``, ainda usado pelo
-		// carrinho de produtos em ``domiciliar_cart.js``, sem noção de serviço).
+		// Domiciliar só aparece quando o Item do produto permite; o servidor recusa de novo.
 		frappe.call({
 			method: "imunocare_ecommerce.agendamento.domiciliar.info_domiciliar_agendamento",
 			args: params,
@@ -670,7 +664,21 @@ function imun_montar_dialogo_agendamento(params, info, domiciliar_info, preset) 
 		});
 	}
 
+	// Rótulos já traduzidos e com valores: o controle Select só os re-traduz (no-op) e o submit compara com eles.
+	var rotuloClinica = __("In the clinic");
+	var rotuloDomiciliar = "";
 	if (domiciliar_info.ativo) {
+		if (domiciliar_info.preco_fmt) {
+			var total = imun_fmt_brl(domiciliar_info.preco + domiciliar_info.taxa);
+			rotuloClinica = __("In the clinic — {0}", [domiciliar_info.preco_fmt]);
+			rotuloDomiciliar = __("At home — {0} + fee {1} = {2}", [
+				domiciliar_info.preco_fmt,
+				domiciliar_info.taxa_fmt,
+				total,
+			]);
+		} else {
+			rotuloDomiciliar = __("At home — fee {0}", [domiciliar_info.taxa_fmt]);
+		}
 		fields.push({
 			fieldname: "modalidade_sb",
 			fieldtype: "Section Break",
@@ -679,24 +687,8 @@ function imun_montar_dialogo_agendamento(params, info, domiciliar_info, preset) 
 			fieldname: "modalidade",
 			label: "Service mode",
 			fieldtype: "Select",
-			options: __("Na clínica") + "\n" + __("Domiciliar (+ taxa)"),
-			default: __("Na clínica"),
-			// Task 1.4 (spec loja-agendar-em-toda-pagina): description TAMBÉM é
-			// re-traduzida pelo controle (base_input.js:187-199, set_description
-			// -> __(this.df.description, ...)) — mesma regra do label. Diferente
-			// dos outros description: abaixo, este tem um valor DINÂMICO
-			// ({0} = taxa_fmt) — a re-tradução do controle NUNCA recebe
-			// `replace`/`$.format` (só chama __(texto, null, parent)), então não
-			// dá pra montar o texto final ali. Por isso ainda chamamos __() aqui
-			// UMA vez (fonte inglesa, tradução no CSV) só para traduzir+substituir
-			// o `{0}` — o resultado já sai em português com o valor certo, e a
-			// re-tradução do controle sobre esse texto final (que nunca bate com
-			// nenhuma chave do dicionário) não faz nada, igual ao "Date"->"Data"
-			// seria um erro se a fonte fosse ambígua — aqui não é.
-			description: __(
-				"For home visits, the {0} fee is confirmed and charged by reception — this online booking does not charge it automatically yet.",
-				[domiciliar_info.taxa_fmt]
-			),
+			options: rotuloClinica + "\n" + rotuloDomiciliar,
+			default: rotuloClinica,
 		});
 	}
 
@@ -826,7 +818,7 @@ function imun_montar_dialogo_agendamento(params, info, domiciliar_info, preset) 
 				return;
 			}
 
-			var domiciliar = domiciliar_info.ativo && values.modalidade === __("Domiciliar (+ taxa)");
+			var domiciliar = domiciliar_info.ativo && values.modalidade === rotuloDomiciliar;
 
 			// Reserva como visitante (Task 6): guest chegou até o Confirmar
 			// sem logar — ramifica para identificação/verificação em vez de
@@ -992,6 +984,20 @@ function imun_rastrear_reserva_e_redirecionar(resultado) {
 	}
 }
 
+// Frase da reserva em casa; vazia na clínica. Formato igual ao fmt_money BRL do servidor.
+function imun_fmt_brl(v) {
+	return "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function imun_msg_domiciliar(resultado) {
+	if (resultado.modalidade !== "Domiciliar") return "";
+	var frase =
+		resultado.valor != null
+			? __("Home visit booked. Total: {0}.", [imun_fmt_brl(resultado.valor)])
+			: __("Home visit booked.");
+	return "<br><br>" + frappe.utils.escape_html(frase);
+}
+
 // Sucesso do agendamento — compartilhado entre o caminho direto (logado sem
 // colisão) e o fim do fluxo de colisão de CPF (imun_passo_codigo_vinculo_logado),
 // que devolve o MESMO shape de resultado de criar_agendamento.
@@ -1002,9 +1008,7 @@ function imun_finalizar_sucesso_agendamento(resultado) {
 		"Seu agendamento ({0}) foi registrado. Nossa equipe entrará em contato para combinar o pagamento.",
 		[resultado.appointment]
 	);
-	if (resultado.aviso_domiciliar) {
-		mensagem += "<br><br>" + frappe.utils.escape_html(resultado.aviso_domiciliar);
-	}
+	mensagem += imun_msg_domiciliar(resultado);
 	frappe.msgprint({
 		title: __("Agendamento confirmado"),
 		message: mensagem,
@@ -1669,7 +1673,7 @@ function imun_atualizar_aviso_codigo(d3, envio) {
 }
 
 // Mensagem final do fluxo de visitante — mesmo shape de resultado de
-// criar_agendamento (payment_url/aviso_domiciliar), acrescido de
+// criar_agendamento (payment_url/valor), acrescido de
 // ``conta_criada`` (Task 5): diferencia "criamos sua conta" de "você entrou
 // numa conta que já existia" (ex.: CPF já cadastrado, ou celular/e-mail já
 // era de um Website User).
@@ -1684,9 +1688,7 @@ function imun_mensagem_confirmacao_guest(resultado) {
 		[resultado.appointment]
 	);
 	mensagem += "<br><br>" + contaMsg;
-	if (resultado.aviso_domiciliar) {
-		mensagem += "<br><br>" + frappe.utils.escape_html(resultado.aviso_domiciliar);
-	}
+	mensagem += imun_msg_domiciliar(resultado);
 
 	// Item 1 da revisão 2026-09-01: frappe.session.user foi lido no
 	// carregamento da página e continua "Guest" no cliente mesmo depois de

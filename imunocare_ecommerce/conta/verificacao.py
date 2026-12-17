@@ -665,11 +665,13 @@ def confirmar_codigo_e_agendar(
 	session_id: str | None = None,
 ) -> dict:
 	from imunocare_ecommerce.agendamento.booking import _resolver_agendavel, criar_agendamento
+	from imunocare_ecommerce.agendamento.domiciliar import _validar_modalidade
 	from imunocare_ecommerce.conta.codigo import conferir
 
 	verificacao_id = _validar_verificacao_id(verificacao_id)
 	if item_code or appointment_type:
-		_resolver_agendavel(item_code, appointment_type)  # recusa (ex.: sem estoque) antes de queimar o código
+		wi = _resolver_agendavel(item_code, appointment_type)[0]  # recusa (ex.: sem estoque) antes de queimar o código
+		_validar_modalidade(wi.get("item_code"), modalidade)
 	dados = conferir(verificacao_id, codigo)
 	_exigir_adulto(dados)
 
@@ -811,7 +813,8 @@ def confirmar_codigo_e_vincular_logado(
 	que é o caminho do visitante). Requer login: quem chega aqui já passou
 	pela ramificação de colisão de ``agendamento.booking.criar_agendamento``,
 	que só existe para usuário autenticado."""
-	from imunocare_ecommerce.agendamento.booking import criar_agendamento
+	from imunocare_ecommerce.agendamento.booking import _resolver_agendavel, criar_agendamento
+	from imunocare_ecommerce.agendamento.domiciliar import _validar_modalidade
 	from imunocare_ecommerce.conta.codigo import conferir
 
 	if frappe.session.user == "Guest":
@@ -820,6 +823,9 @@ def confirmar_codigo_e_vincular_logado(
 		)
 
 	verificacao_id = _validar_verificacao_id(verificacao_id)
+	if item_code or appointment_type:
+		wi = _resolver_agendavel(item_code, appointment_type)[0]  # recusa antes de queimar o código
+		_validar_modalidade(wi.get("item_code"), modalidade)
 	dados = conferir(verificacao_id, codigo)
 
 	cpf = _so_digitos(dados.get("cpf"))

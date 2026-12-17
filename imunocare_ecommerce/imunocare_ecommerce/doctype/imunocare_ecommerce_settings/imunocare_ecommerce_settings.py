@@ -18,3 +18,7 @@ class ImunocareEcommerceSettings(Document):
 	def on_update(self):
 		# O GTM entra no head_html cacheado das páginas públicas.
 		frappe.website.utils.clear_cache()
+		from imunocare_ecommerce.agendamento.domiciliar import setup_domiciliar
+
+		# Garante o Item da taxa e o preço sem nunca barrar o save das Settings.
+		setup_domiciliar()

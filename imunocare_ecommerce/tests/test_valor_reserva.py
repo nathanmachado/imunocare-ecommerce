@@ -13,6 +13,8 @@ import frappe
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.conta import codigo as mod_codigo
 from imunocare_ecommerce.conta import verificacao
+from imunocare_ecommerce.agendamento import domiciliar
+from imunocare_ecommerce.tests.test_booking import ligar_domiciliar
 from imunocare_ecommerce.tests.test_booking_receita import (
 	_apagar_definitivamente,
 	_BaseComItemAgendavel,
@@ -27,7 +29,7 @@ def _pdata() -> dict:
 	return {"dob": "1990-01-01", "cpf": _cpf_valido(), "sex": "Male", "mobile": "51999112233"}
 
 
-class TestValorReserva(_BaseComItemAgendavel):
+class _BaseAgendar(_BaseComItemAgendavel):
 	def _agendar(self, dia: str, **extra) -> dict:
 		frappe.set_user(self._novo_website_user("valor.reserva"))
 		r = booking.criar_agendamento(
@@ -42,6 +44,7 @@ class TestValorReserva(_BaseComItemAgendavel):
 		self.addCleanup(_apagar_definitivamente, "Patient", paciente)
 		return r
 
+class TestValorReserva(_BaseAgendar):
 	def test_com_fatura_vale_grand_total_e_ignora_preco_da_loja(self):
 		fatura = {"sales_invoice": "SINV-X", "faturado": True, "payment_url": None}
 		with (
@@ -69,6 +72,61 @@ class TestValorReserva(_BaseComItemAgendavel):
 			r = self._agendar("2030-08-03", appointment_type=self._appointment_type.name)
 		self.assertNotIn("valor", r)
 		preco.assert_not_called()
+
+
+class TestValorReservaDomiciliar(_BaseAgendar):
+	"""Domiciliar soma a taxa ao produto e não fatura (a fatura do Healthcare aceita 1 item só)."""
+
+	def setUp(self):
+		super().setUp()
+		ligar_domiciliar(self)  # taxa 50
+		antes = frappe.db.get_value("Item", self._item_code_livre, "imun_permite_domiciliar")
+		frappe.db.set_value("Item", self._item_code_livre, "imun_permite_domiciliar", 1)
+		self.addCleanup(frappe.db.set_value, "Item", self._item_code_livre, "imun_permite_domiciliar", antes)
+
+	def _dom(self, dia):
+		return self._agendar(dia, item_code=self._item_code_livre, modalidade="Domiciliar")
+
+	def test_domiciliar_vale_produto_mais_taxa(self):
+		with patch(_PRECO, return_value=180):
+			r = self._dom("2030-08-04")
+		self.assertEqual(r["valor"], 230.0)
+		self.assertNotIn("aviso_domiciliar", r)
+
+	def test_na_clinica_vale_so_o_produto(self):
+		with patch(_PRECO, return_value=180):
+			r = self._agendar("2030-08-05", item_code=self._item_code_livre, modalidade="Na clínica")
+		self.assertEqual(r["valor"], 180.0)
+
+	def test_domiciliar_sem_preco_nao_traz_valor(self):
+		with patch(_PRECO, return_value=None):
+			r = self._dom("2030-08-06")
+		self.assertNotIn("valor", r)
+
+	def test_domiciliar_nao_fatura(self):
+		with patch.object(booking, "_tentar_faturar_e_cobrar") as faturar, patch(_PRECO, return_value=180):
+			self._dom("2030-08-07")
+		faturar.assert_not_called()
+
+	def test_salvar_settings_atualiza_item_price_da_taxa(self):
+		filtro = {"item_code": domiciliar.ITEM_CODE_TAXA, "price_list": "Venda Padrão", "selling": 1}
+		existia = frappe.db.exists("Item Price", filtro)
+		if not existia:  # sem migrate local o item/preço da taxa ainda não existem
+			if not frappe.db.exists("Item", domiciliar.ITEM_CODE_TAXA):
+				domiciliar._ensure_item_group_taxa()
+				domiciliar._ensure_item_taxa()
+				self.addCleanup(frappe.delete_doc, "Item", domiciliar.ITEM_CODE_TAXA, force=True, ignore_permissions=True)
+			domiciliar._sync_item_price_taxa()
+		nome = frappe.db.get_value("Item Price", filtro)
+		antes = frappe.db.get_value("Item Price", nome, "price_list_rate")
+		if existia:
+			self.addCleanup(frappe.db.set_value, "Item Price", nome, "price_list_rate", antes)
+		else:
+			self.addCleanup(frappe.delete_doc, "Item Price", nome, force=True, ignore_permissions=True)
+		s = frappe.get_doc("Imunocare Ecommerce Settings")
+		s.taxa_domiciliar = 77
+		s.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Item Price", nome, "price_list_rate"), 77)
 
 
 def _gv_fatura(total):

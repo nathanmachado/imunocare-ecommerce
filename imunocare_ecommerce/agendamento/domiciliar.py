@@ -9,24 +9,17 @@ checkout é criada). A taxa configurável vive em
 ``Imunocare Ecommerce Settings.taxa_domiciliar`` (Currency) +
 ``domiciliar_ativo`` (Check).
 
-Para o fluxo de **agendamento** (``agendamento.booking``), a modalidade
-escolhida é registrada no Patient Appointment via o custom field
-``imun_modalidade`` (ver ``agendamento.setup``) — a cobrança automática da
-taxa nesse caminho fica para uma 2ª iteração (ver ``BRIEF_LOJA.md`` /
-pendências do relatório): a função nativa
-``healthcare...patient_appointment.create_sales_invoice`` cria e **submete**
-a Sales Invoice com exatamente 1 item (o item de cobrança do Appointment
-Type), sem ponto de extensão para acrescentar uma 2ª linha sem duplicar toda a
-lógica de faturamento — reimplementá-la aqui feriria "reuso primeiro" para um
-ganho pequeno nesta 1ª versão. Enquanto isso, a recepção cobra a taxa
-domiciliar manualmente (mesmo padrão já usado quando o gateway online não
-está configurado).
+No **agendamento** (``agendamento.booking``), o Domiciliar só vale para produto
+cujo Item tem ``imun_permite_domiciliar`` e é recusado no servidor fora disso. A
+reserva em casa não é cobrada online (a fatura nativa do Healthcare aceita 1 item
+só): o site mostra produto + taxa e o balcão fatura a taxa pela ``imun_modalidade``.
 """
 
 from __future__ import annotations
 
 import frappe
-from frappe.utils import fmt_money
+from frappe import _
+from frappe.utils import flt, fmt_money
 
 _LOG_TITLE = "imunocare_ecommerce.agendamento.domiciliar"
 
@@ -163,52 +156,57 @@ def info_domiciliar_agendamento(
 	item_code: str | None = None, appointment_type: str | None = None
 ) -> dict:
 	"""Elegibilidade de atendimento domiciliar para o MODAL DE AGENDAMENTO
-	(``public/js/agendamento.js``/``window.imunAbrirAgendamentoDialogo``).
-
-	Domiciliar só é oferecido quando **as duas** condições valem:
-	  1. o recurso está ligado globalmente (``info_domiciliar()`` — mesmo
-	     flag/taxa do carrinho, ``Imunocare Ecommerce Settings``);
-	  2. o **Appointment Type do serviço** tem o custom field
-	     ``imun_permite_domiciliar=1`` — campo do ``imunocare_clinic_ext``
-	     (dev-clinic). Lido DEFENSIVAMENTE: se o DocType "Appointment Type"
-	     ainda não tiver esse campo (app não migrado) ou o valor estiver
-	     vazio/0, domiciliar NÃO é oferecido para esse serviço — nunca
-	     lança erro, apenas degrada para "só Clínica" (SPEC 2026-08-11,
-	     riscos: "campo só o CTO migra").
-
-	Reaproveita ``agendamento.booking._resolver_agendavel`` para resolver o
-	``appointment_type`` a partir de ``item_code`` (ou usar o direto) — mesma
-	validação usada por ``get_horarios``/``criar_agendamento``, sem duplicar."""
+	(``public/js/agendamento.bundle.js``): o domiciliar ligado nas Settings
+	(``info_domiciliar()``) **e** o Item do produto com
+	``imun_permite_domiciliar=1``. Sem item (tipo direto, landing, carrossel
+	de médicos) → ``ativo: False``. Devolve também ``preco``/``preco_fmt`` do
+	produto (``None`` sem preço visível), a mesma fonte de
+	``booking._valor_da_reserva``. ``appointment_type`` é ignorado; fica só
+	para não quebrar o JS em cache."""
 	base = info_domiciliar()
-	if not base.get("ativo"):
-		return base
+	if not base.get("ativo") or not item_code:
+		return {"ativo": False}
 
 	try:
 		from imunocare_ecommerce.agendamento.booking import _resolver_agendavel
 
-		_wi, resolved_appointment_type = _resolver_agendavel(item_code, appointment_type)
+		wi = _resolver_agendavel(item_code, None)[0]
 	except Exception:
-		# Item/Appointment Type inválido -> nem chega a fazer sentido perguntar
-		# sobre domicílio; o próprio fluxo de agendamento vai barrar depois com
-		# a mensagem certa (booking.info_agendamento/criar_agendamento).
+		# Item inválido: o próprio fluxo de agendamento barra depois com a mensagem certa.
 		return {"ativo": False}
 
-	permite = False
-	try:
-		meta = frappe.get_meta("Appointment Type")
-		if meta.has_field("imun_permite_domiciliar"):
-			permite = bool(
-				frappe.db.get_value(
-					"Appointment Type", resolved_appointment_type, "imun_permite_domiciliar"
-				)
-			)
-	except Exception:
-		frappe.log_error(frappe.get_traceback(), _LOG_TITLE)
-		permite = False
-
-	if not permite:
+	if not _item_permite_domiciliar(wi.item_code):
 		return {"ativo": False}
 
-	base = dict(base)
-	base["appointment_type"] = resolved_appointment_type
-	return base
+	from imunocare_ecommerce.catalogo.preco_jinja import _preco_da_lista
+
+	preco = _preco_da_lista(wi.item_code)
+	preco = flt(preco) if preco else None
+	return {
+		**base,
+		"preco": preco,
+		"preco_fmt": fmt_money(preco, currency="BRL") if preco is not None else None,
+	}
+
+
+def _item_permite_domiciliar(item_code: str | None) -> bool:
+	# Campo do imunocare_clinic_ext: sem ele (app não migrado), só na clínica.
+	if not item_code or not frappe.get_meta("Item").has_field("imun_permite_domiciliar"):
+		return False
+	return bool(frappe.db.get_value("Item", item_code, "imun_permite_domiciliar"))
+
+
+def modalidade_normalizada(valor: str | None) -> str:
+	"""``"Domiciliar"`` para domiciliar/domicilio/domicílio (sem distinguir maiúsculas), senão ``"Na clínica"``."""
+	if (valor or "").strip().lower() in ("domiciliar", "domicilio", "domicílio"):
+		return "Domiciliar"
+	return "Na clínica"
+
+
+def _validar_modalidade(item_code: str | None, modalidade: str | None) -> None:
+	"""Recusa o domiciliar de item que não permite (ou com o domiciliar desligado
+	nas Settings). ``item_code`` é o item já resolvido (``wi.item_code``)."""
+	if modalidade_normalizada(modalidade) != "Domiciliar":
+		return
+	if not (info_domiciliar().get("ativo") and _item_permite_domiciliar(item_code)):
+		frappe.throw(_("Este produto não tem atendimento em casa."))
