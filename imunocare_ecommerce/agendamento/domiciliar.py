@@ -9,18 +9,10 @@ checkout é criada). A taxa configurável vive em
 ``Imunocare Ecommerce Settings.taxa_domiciliar`` (Currency) +
 ``domiciliar_ativo`` (Check).
 
-Para o fluxo de **agendamento** (``agendamento.booking``), a modalidade
-escolhida é registrada no Patient Appointment via o custom field
-``imun_modalidade`` (ver ``agendamento.setup``) — a cobrança automática da
-taxa nesse caminho fica para uma 2ª iteração (ver ``BRIEF_LOJA.md`` /
-pendências do relatório): a função nativa
-``healthcare...patient_appointment.create_sales_invoice`` cria e **submete**
-a Sales Invoice com exatamente 1 item (o item de cobrança do Appointment
-Type), sem ponto de extensão para acrescentar uma 2ª linha sem duplicar toda a
-lógica de faturamento — reimplementá-la aqui feriria "reuso primeiro" para um
-ganho pequeno nesta 1ª versão. Enquanto isso, a recepção cobra a taxa
-domiciliar manualmente (mesmo padrão já usado quando o gateway online não
-está configurado).
+No **agendamento** (``agendamento.booking``), o Domiciliar só vale para produto
+cujo Item tem ``imun_permite_domiciliar`` e é recusado no servidor fora disso. A
+reserva em casa não é cobrada online (a fatura nativa do Healthcare aceita 1 item
+só): o site mostra produto + taxa e o balcão fatura a taxa pela ``imun_modalidade``.
 """
 
 from __future__ import annotations

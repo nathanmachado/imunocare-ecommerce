@@ -927,18 +927,18 @@ def criar_agendamento(
 		"payment_url": None,
 		"modalidade": "Domiciliar" if modalidade_domiciliar else "Clínica",
 	}
-	if modalidade_domiciliar:
-		resultado["aviso_domiciliar"] = _(
-			"Atendimento domiciliar selecionado. A taxa de atendimento domiciliar será "
-			"confirmada pela recepção antes da visita."
-		)
-
-	cobranca = _tentar_faturar_e_cobrar(pa)
-	if cobranca:
-		resultado.update(cobranca)
+	# A fatura do Healthcare aceita 1 item só; o domiciliar (produto + taxa) é cobrado no balcão.
+	if not modalidade_domiciliar:
+		cobranca = _tentar_faturar_e_cobrar(pa)
+		if cobranca:
+			resultado.update(cobranca)
 
 	valor = _valor_da_reserva(resultado.get("sales_invoice"), wi.get("item_code"))
 	if valor is not None:
+		if modalidade_domiciliar:
+			from imunocare_ecommerce.agendamento.domiciliar import info_domiciliar
+
+			valor += info_domiciliar()["taxa"]
 		resultado["valor"] = valor
 
 	_registrar_conversao_funil(pa, session_id)
