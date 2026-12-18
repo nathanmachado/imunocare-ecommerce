@@ -238,6 +238,9 @@ website_redirects = [
 	},
 	# /search (sem termo) -> /all-products
 	{"source": r"/search", "target": r"/all-products"},
+	# páginas-modelo da plataforma sem conteúdo da clínica -> home
+	{"source": r"/about", "target": "/"},
+	{"source": r"/shop-by-category", "target": "/"},
 ]
 
 # Jinja
