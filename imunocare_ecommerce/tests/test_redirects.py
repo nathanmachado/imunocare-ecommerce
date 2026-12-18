@@ -74,6 +74,12 @@ class TestRedirects(FrappeTestCase):
 		self.assertEqual(r.status_code, 301)
 		self.assertTrue(r.headers["Location"].endswith("/contato"))
 
+	def test_about_e_shop_by_category_vao_para_home(self):
+		for path in ("about", "shop-by-category"):
+			r = self._resp(path)
+			self.assertEqual(r.status_code, 301, path)
+			self.assertTrue(r.headers["Location"].endswith("/"), r.headers["Location"])
+
 	def test_barra_final_mesmo_301(self):
 		setup_redirects()
 		alvo = "/" + self.wi.route
