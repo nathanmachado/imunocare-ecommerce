@@ -159,16 +159,17 @@ def imun_sinal_servico(doc) -> dict:
 	``public/js/agendamento.js`` lê para decidir entre o botão "Agendar" e o
 	botão nativo de carrinho (Atividade 541), sem duplicar a regra (ver
 	``catalogo.servico.sinal_servico``, fonte única também usada pelo grid)."""
+	from imunocare_ecommerce.catalogo.disponibilidade import disponivel_pagina
+
+	disponivel = disponivel_pagina(doc)
 	try:
 		from imunocare_ecommerce.catalogo.servico import sinal_servico
 
-		from imunocare_ecommerce.catalogo.disponibilidade import disponivel_pagina
-
 		item_code = doc.get("item_code") if hasattr(doc, "get") else getattr(doc, "item_code", None)
-		return {**sinal_servico(item_code), "disponivel": disponivel_pagina(doc)}
+		return {**sinal_servico(item_code), "disponivel": disponivel}
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), _LOG_TITLE)
-		return {"servico": False, "appointment_type": None, "disponivel": True}
+		return {"servico": False, "appointment_type": None, "disponivel": disponivel}
 
 
 # ---------------------------------------------------------------------------

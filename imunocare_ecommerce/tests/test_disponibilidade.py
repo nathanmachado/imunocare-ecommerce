@@ -34,7 +34,16 @@ class TestDisponibilidade(FrappeTestCase):
 
 	def test_saldo_so_em_lote_vencido_vale(self):
 		# validade é ignorada: só Bin.actual_qty conta
-		self.assertTrue(disponivel(self._apl("D", 3)))
+		from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+
+		s = novo_item(f"T-{self.t}-D")
+		ins = novo_item(f"T-{self.t}-D1", 1)
+		frappe.db.set_value("Item", ins, {"has_batch_no": 1, "has_expiry_date": 1, "create_new_batch": 0, "shelf_life_in_days": 365})
+		nova_medication(f"T-{self.t}-D", [s, ins])
+		lote = frappe.get_doc({"doctype": "Batch", "batch_id": f"L-{self.t}-D", "item": ins}).insert(ignore_permissions=True).name
+		make_stock_entry(item_code=ins, qty=3, to_warehouse=self.dep, rate=1, batch_no=lote)
+		frappe.db.set_value("Batch", lote, "expiry_date", frappe.utils.add_days(frappe.utils.nowdate(), -1))
+		self.assertTrue(disponivel(s))
 
 	def test_sem_medication(self):
 		self.assertFalse(disponivel(novo_item(f"T-{self.t}-E")))
@@ -113,3 +122,29 @@ class TestDisponibilidade(FrappeTestCase):
 			r = disponibilidade(itens)
 		self.assertTrue(all(r.values()))
 		self.assertEqual(chamadas.count("Bin"), 1)
+
+
+class TestFalhaNaConsulta(FrappeTestCase):
+	"""arestas-da-disponibilidade 1.1: falha na consulta = sem estoque, com log pela fila."""
+
+	def test_disponibilidade_falha_devolve_tudo_false(self):
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error") as log:
+			self.assertEqual(disponibilidade(["A", "B"]), {"A": False, "B": False})
+		self.assertTrue(log.call_args.kwargs["defer_insert"])
+
+	def test_paginas_e_pagina_com_linhas_lancando(self):
+		from imunocare_ecommerce.catalogo.disponibilidade import paginas_disponiveis
+
+		with patch("imunocare_ecommerce.catalogo.disponibilidade.linhas_apresentacao", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error") as log:
+			self.assertEqual(paginas_disponiveis({"P": "A"}), {"P": False})
+			self.assertFalse(disponivel_pagina("P"))
+		self.assertTrue(log.called)
+
+	def test_item_de_estoque_vale_o_proprio_saldo(self):
+		dep = frappe.db.get_value("Warehouse", {"is_group": 0})
+		t = frappe.generate_hash(length=6).upper()
+		com, sem = novo_item(f"T-{t}-PC", 1), novo_item(f"T-{t}-PS", 1)
+		dar_saldo(com, 2, dep)
+		self.assertEqual(disponibilidade([com, sem]), {com: True, sem: False})

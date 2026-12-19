@@ -33,6 +33,8 @@ desenvolvimento (achado, não hipotético):
 from __future__ import annotations
 
 import frappe
+from unittest.mock import patch
+
 from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.catalogo.api import get_product_filter_data_loja
@@ -314,3 +316,13 @@ class TestGetProductFilterDataLojaDisponivel(FrappeTestCase):
 
 		_enriquecer_com_disponivel(itens)
 		self.assertEqual([i["imun_disponivel"] for i in itens], [1, 0])
+
+
+	def test_falha_na_consulta_vale_0(self):
+		from imunocare_ecommerce.catalogo.api import _enriquecer_com_disponivel
+
+		itens = [{"name": "W", "item_code": "I"}]
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			_enriquecer_com_disponivel(itens)
+		self.assertEqual(itens[0]["imun_disponivel"], 0)

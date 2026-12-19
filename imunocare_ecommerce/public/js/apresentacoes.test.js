@@ -20,7 +20,7 @@ function raiz() {
 		'.imun-preco meta[itemprop="price"]': el(),
 	};
 	const btn = el({ "data-item-code": "A" });
-	return { m, btn, querySelector: (s) => m[s] ?? null, querySelectorAll: (s) => (s === ".btn-add-to-cart" ? [btn] : []) };
+	return { m, btn, dispatchEvent() {}, querySelector: (s) => m[s] ?? null, querySelectorAll: (s) => (s === ".btn-add-to-cart" ? [btn] : []) };
 }
 
 test("troca preço, item da página e do carrinho", () => {

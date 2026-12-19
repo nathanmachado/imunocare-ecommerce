@@ -241,12 +241,12 @@ function imun_decidir_botao_pagina_item() {
 	// Sinal exposto pela Atividade 540 (templates/generators/item/item.html +
 	// catalogo.jinja_utils.imun_sinal_servico) — evita a ida ao backend no
 	// caso comum ("produto": mantém o botão nativo tal como já está na tela).
-	var sinalServico = $productPage.length && $productPage.attr("data-imun-servico") === "1";
-	if (!sinalServico) {
-		return;
-	}
 	if ($productPage.attr("data-imun-disponivel") === "0") {
 		imun_mostrar_sem_estoque();
+		return;
+	}
+	var sinalServico = $productPage.length && $productPage.attr("data-imun-servico") === "1";
+	if (!sinalServico) {
 		return;
 	}
 
@@ -290,8 +290,10 @@ document.addEventListener("imun-disponibilidade", function () {
 	if ($(".imun-product-page").first().attr("data-imun-disponivel") === "0") {
 		imun_mostrar_sem_estoque();
 	} else if ($agendar.length) {
+		imun_esconder_botao_nativo_pagina();
 		$agendar.removeClass("d-none");
 	} else {
+		$(".item-cart .btn-add-to-cart, .item-cart .btn-view-in-cart").removeClass("d-none");
 		imun_decidir_botao_pagina_item();
 	}
 });
@@ -346,7 +348,7 @@ function imun_patch_botao_grid() {
 	if (webshop.ProductGrid && !webshop.ProductGrid.prototype._imun_patched) {
 		var original_grid_btn = webshop.ProductGrid.prototype.get_primary_button;
 		webshop.ProductGrid.prototype.get_primary_button = function (item, settings) {
-			if (item.imun_servico) {
+			if (item.imun_servico || item.imun_disponivel === 0) {
 				return imun_html_botao_agendar_card(item);
 			}
 			return original_grid_btn.call(this, item, settings);
@@ -357,7 +359,7 @@ function imun_patch_botao_grid() {
 	if (webshop.ProductList && !webshop.ProductList.prototype._imun_patched) {
 		var original_list_btn = webshop.ProductList.prototype.get_primary_button;
 		webshop.ProductList.prototype.get_primary_button = function (item, settings) {
-			if (item.imun_servico) {
+			if (item.imun_servico || item.imun_disponivel === 0) {
 				return imun_html_botao_agendar_card(item);
 			}
 			return original_list_btn.call(this, item, settings);

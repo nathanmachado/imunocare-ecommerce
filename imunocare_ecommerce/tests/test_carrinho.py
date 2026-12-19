@@ -8,11 +8,13 @@ impedia um POST direto de shopping_cart_update)."""
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.catalogo import carrinho
+from imunocare_ecommerce.tests.utils_disponibilidade import dar_saldo
 
 
 def _apagar_definitivamente(doctype: str, name: str) -> None:
@@ -114,9 +116,25 @@ class TestBloquearServicoNoCarrinhoUnitario(FrappeTestCase):
 		self.assertIn("Agendar", mensagem)
 
 	def test_produto_no_carrinho_web_continua_permitido(self):
+		dar_saldo(self._item_code_produto, 5, frappe.db.get_value("Warehouse", {"is_group": 0}))
 		doc = self._quotation_fake("Shopping Cart", self._item_code_produto)
-		# Não lança — item físico segue o caminho normal do webshop.
+		# Não lança — item físico com saldo segue o caminho normal do webshop.
 		carrinho.bloquear_servico_no_carrinho(doc)
+
+	def test_produto_sem_saldo_e_recusado(self):
+		dar_saldo(self._item_code_produto, 0, frappe.db.get_value("Warehouse", {"is_group": 0}))
+		doc = self._quotation_fake("Shopping Cart", self._item_code_produto)
+		with self.assertRaises(frappe.ValidationError) as cm:
+			carrinho.bloquear_servico_no_carrinho(doc)
+		self.assertIn("sem estoque", str(cm.exception))
+
+	def test_falha_na_consulta_de_saldo_recusa(self):
+		dar_saldo(self._item_code_produto, 5, frappe.db.get_value("Warehouse", {"is_group": 0}))
+		doc = self._quotation_fake("Shopping Cart", self._item_code_produto)
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			with self.assertRaises(frappe.ValidationError):
+				carrinho.bloquear_servico_no_carrinho(doc)
 
 	def test_servico_fora_do_carrinho_web_nao_e_afetado(self):
 		# Cotação/orçamento manual da recepção (B2B, walk-in) — order_type

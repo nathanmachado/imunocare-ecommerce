@@ -23,6 +23,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from imunocare_ecommerce.catalogo.disponibilidade import disponibilidade
 from imunocare_ecommerce.catalogo.servico import sinal_servico
 
 _LOG_TITLE = "imunocare_ecommerce.catalogo.carrinho"
@@ -36,8 +37,7 @@ def bloquear_servico_no_carrinho(doc, method=None) -> None:
 		try:
 			sinal = sinal_servico(item.item_code)
 		except Exception:
-			# Nunca deixa uma falha nesta checagem travar o carrinho inteiro
-			# (produto físico continua entrando normalmente) — só registra.
+			# Falha no bloqueio de serviço não trava o carrinho — só registra (o estoque abaixo recusa na dúvida).
 			frappe.log_error(frappe.get_traceback(), _LOG_TITLE)
 			continue
 
@@ -50,3 +50,10 @@ def bloquear_servico_no_carrinho(doc, method=None) -> None:
 				).format(frappe.bold(item.item_name or item.item_code)),
 				title=_("Item não pode ir ao carrinho"),
 			)
+
+	codigos = list({i.item_code for i in doc.items if i.item_code})
+	existentes = frappe.get_all("Item", filters={"name": ["in", codigos]}, pluck="name") if codigos else []
+	disp = disponibilidade(existentes)
+	for i in doc.items:
+		if i.item_code in disp and not disp[i.item_code]:
+			frappe.throw(_("{0} está sem estoque no momento.").format(frappe.bold(i.item_name or i.item_code)))
