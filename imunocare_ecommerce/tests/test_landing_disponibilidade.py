@@ -35,3 +35,14 @@ class TestHomeSemEstoque(FrappeTestCase):
 		self.assertIn("imun-sem-estoque", bloco[0])
 		self.assertNotIn("imun-card-go", bloco[0])
 		self.assertIn("imun-card-go", bloco[1])
+
+
+class TestJsonLdFalhaNaConsulta(FrappeTestCase):
+	def test_falha_vira_out_of_stock(self):
+		s = servico_com_saldo(f"T-LDF-{frappe.generate_hash(length=6).upper()}", 1)[0]
+		wi = website_item_publicado(s, route=f"t-ldf-{frappe.generate_hash(length=6).lower()}")
+		with patch("imunocare_ecommerce.landing.api._preco", return_value=10.0), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			ld = _build(frappe.db.get_value("Website Item", wi, "route"))
+		self.assertEqual(ld.get("@graph", [ld])[0]["offers"]["availability"], "https://schema.org/OutOfStock")

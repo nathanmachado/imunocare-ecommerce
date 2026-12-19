@@ -1,5 +1,7 @@
 """loja-pronta-para-o-dominio 2.2: setup que regrava rotas sujas."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -98,3 +100,14 @@ class TestRotasSetup(FrappeTestCase):
 		setup_catalogo()
 		setup_rotas()
 		self.assertEqual(self._rota("Website Item", a), f"vitamina-cao-{t}")
+
+
+class TestHomeComFalhaNaConsulta(FrappeTestCase):
+	def test_home_monta_com_tudo_sem_estoque(self):
+		from imunocare_ecommerce.catalogo.setup import secoes_para_home
+
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			itens = [i for s in secoes_para_home() for i in s["itens"]]
+		self.assertTrue(itens)  # sem item avaliado a regra passaria vazia
+		self.assertTrue(all(i["imun_disponivel"] == 0 for i in itens))

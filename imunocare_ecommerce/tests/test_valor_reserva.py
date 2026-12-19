@@ -68,8 +68,18 @@ class TestValorReserva(_BaseAgendar):
 		self.assertNotIn("valor", r)
 
 	def test_sem_item_code_nao_traz_valor(self):
+		# tipo com produto publicado só agenda pelo produto (booking._tipo_agendavel_direto); usa um tipo sem produto
+		tipo = frappe.get_doc(
+			{
+				"doctype": "Appointment Type",
+				"appointment_type": f"Teste Valor Sem Produto {frappe.generate_hash(length=6)}",
+				"allow_booking_for": "Practitioner",
+				"default_duration": 30,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(_apagar_definitivamente, "Appointment Type", tipo.name)
 		with patch(_PRECO) as preco:
-			r = self._agendar("2030-08-03", appointment_type=self._appointment_type.name)
+			r = self._agendar("2030-08-03", appointment_type=tipo.name)
 		self.assertNotIn("valor", r)
 		preco.assert_not_called()
 

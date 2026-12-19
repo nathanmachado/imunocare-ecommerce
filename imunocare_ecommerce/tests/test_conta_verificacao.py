@@ -558,6 +558,20 @@ class TestConfirmarCodigo(FrappeTestCase):
 					appointment_date="2030-01-10", appointment_time="09:00:00")
 		mod_codigo.conferir(token, c)  # ainda vale: a recusa veio antes de queimar o código
 
+	def test_falha_na_consulta_de_saldo_nao_consome_o_codigo(self):
+		from imunocare_ecommerce.tests.test_booking import produto_agendavel
+
+		item = produto_agendavel("TESTE-FALHA-VISIT", 1)
+		self.addCleanup(lambda: _apagar_definitivamente("Website Item", frappe.db.get_value("Website Item", {"item_code": item})))
+		token = _token()
+		c = mod_codigo.emitir(token, dict(_DADOS))
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			with self.assertRaisesRegex(frappe.ValidationError, "sem estoque"):
+				verificacao.confirmar_codigo_e_agendar(codigo=c, verificacao_id=token, item_code=item,
+					appointment_date="2030-01-10", appointment_time="09:00:00")
+		mod_codigo.conferir(token, c)
+
 	def test_cpf_ausente_no_token_e_recusado_com_mensagem_generica(self):
 		"""Guarda B do hotfix 2026-09-20: com o portão de ``solicitar_codigo``
 		(``_validar_cpf_dados``), chegar aqui sem CPF só acontece com um token

@@ -65,3 +65,11 @@ class TestSinalServicoDisponivel(FrappeTestCase):
 			wi = website_item_publicado(s)
 			doc = frappe._dict(name=wi, item_code=s)
 			self.assertIs(imun_sinal_servico(doc)["disponivel"], esperado)
+
+
+	def test_falha_na_consulta_disponivel_false_e_sinal_segue(self):
+		from imunocare_ecommerce.catalogo.jinja_utils import imun_sinal_servico
+
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			self.assertIs(imun_sinal_servico(frappe._dict(name="W", item_code="I"))["disponivel"], False)

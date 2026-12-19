@@ -318,10 +318,34 @@ class TestInfoAgendamentoItemTrazBootDatas(FrappeTestCase):
 			booking.criar_agendamento("2030-01-10", "09:00:00", item_code=self._item_code)
 		self.assertEqual(booking.info_agendamento(self._item_code), {"agendavel": False, "sem_estoque": True})
 
-	def test_sem_estoque_nao_afeta_agendamento_por_tipo_direto(self):
-		self._zerar_saldo()
-		_wi, tipo = booking._resolver_agendavel(None, self._appointment_type.name)
-		self.assertEqual(tipo, self._appointment_type.name)
+	def test_falha_na_consulta_recusa_como_sem_estoque(self):
+		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
+			with self.assertRaisesRegex(frappe.ValidationError, "sem estoque"):
+				booking.get_horarios("2030-01-10", item_code=self._item_code)
+			with self.assertRaisesRegex(frappe.ValidationError, "sem estoque"):
+				booking.criar_agendamento("2030-01-10", "09:00:00", item_code=self._item_code)
+
+	def test_tipo_de_produto_publicado_recusa_agendamento_direto(self):
+		msg = "Escolha o produto na loja"
+		with self.assertRaisesRegex(frappe.ValidationError, msg):
+			booking.get_horarios("2030-01-10", appointment_type=self._appointment_type.name)
+		with self.assertRaisesRegex(frappe.ValidationError, msg):
+			booking.criar_agendamento("2030-01-10", "09:00:00", appointment_type=self._appointment_type.name)
+		self.assertEqual(booking.info_agendamento_tipo(self._appointment_type.name), {"agendavel": False})
+
+	def test_tipo_sem_produto_segue_agendavel_direto(self):
+		tipo = frappe.get_doc(
+			{
+				"doctype": "Appointment Type",
+				"appointment_type": f"Teste Consulta Sem Produto {frappe.generate_hash(length=6)}",
+				"allow_booking_for": "Practitioner",
+				"default_duration": 30,
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(_apagar_definitivamente, "Appointment Type", tipo.name)
+		_wi, resolvido = booking._resolver_agendavel(None, tipo.name)
+		self.assertEqual(resolvido, tipo.name)
 
 
 class TestCadastroCompletoParaUsuarioLogado(FrappeTestCase):

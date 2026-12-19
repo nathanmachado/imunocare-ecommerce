@@ -205,6 +205,9 @@ def _tipo_agendavel_direto(appointment_type: str) -> tuple["frappe._dict", str]:
 	em vez do campo ``imun_appointment_type`` de um Website Item."""
 	if not frappe.db.exists("Appointment Type", appointment_type):
 		frappe.throw(_("O Tipo de Agendamento configurado ({0}) não existe mais.").format(appointment_type))
+	# tipo de produto publicado só agenda pelo produto (estoque e profissional do produto)
+	if frappe.db.exists("Website Item", {"imun_appointment_type": appointment_type, "published": 1}):
+		frappe.throw(_("Escolha o produto na loja para agendar."))
 	allow_booking_for = frappe.db.get_value("Appointment Type", appointment_type, "allow_booking_for")
 	if allow_booking_for and allow_booking_for != "Practitioner":
 		frappe.throw(_("Este serviço não é agendado por profissional; contate a clínica para agendar."))
