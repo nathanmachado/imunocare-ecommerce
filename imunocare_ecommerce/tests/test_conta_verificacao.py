@@ -476,9 +476,9 @@ class TestResolverEnvio(FrappeTestCase):
 		dados = dict(_DADOS, cpf="16899535009", email="invasor@exemplo.com")
 		canal_efetivo, destino = verificacao._resolver_envio("email", dados)
 		self.assertEqual(canal_efetivo, "whatsapp")
-		self.assertEqual(destino, "51977778888")
+		self.assertEqual(destino, "+5551977778888")
 		# _destino_de_envio (compat) devolve só o destino do canal efetivo.
-		self.assertEqual(verificacao._destino_de_envio("email", dados), "51977778888")
+		self.assertEqual(verificacao._destino_de_envio("email", dados), "+5551977778888")
 
 	def test_nenhum_contato_preenchido_no_cadastro_e_recusado(self):
 		paciente = frappe.get_doc(
@@ -558,11 +558,24 @@ class TestConfirmarCodigo(FrappeTestCase):
 					appointment_date="2030-01-10", appointment_time="09:00:00")
 		mod_codigo.conferir(token, c)  # ainda vale: a recusa veio antes de queimar o código
 
+	@staticmethod
+	def _apagar_produto_agendavel(item):
+		from imunocare_ecommerce.tests.utils_disponibilidade import apagar_insumo
+
+		wi = frappe.db.get_value("Website Item", {"item_code": item}, ["name", "imun_appointment_type", "imun_practitioner"], as_dict=True)
+		if wi:
+			_apagar_definitivamente("Website Item", wi.name)
+		apagar_insumo(item)
+		_apagar_definitivamente("Item", item)
+		if wi:
+			_apagar_definitivamente("Appointment Type", wi.imun_appointment_type)
+			_apagar_definitivamente("Healthcare Practitioner", wi.imun_practitioner)
+
 	def test_falha_na_consulta_de_saldo_nao_consome_o_codigo(self):
 		from imunocare_ecommerce.tests.test_booking import produto_agendavel
 
 		item = produto_agendavel("TESTE-FALHA-VISIT", 1)
-		self.addCleanup(lambda: _apagar_definitivamente("Website Item", frappe.db.get_value("Website Item", {"item_code": item})))
+		self.addCleanup(self._apagar_produto_agendavel, item)
 		token = _token()
 		c = mod_codigo.emitir(token, dict(_DADOS))
 		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \

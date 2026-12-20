@@ -104,10 +104,17 @@ class TestRotasSetup(FrappeTestCase):
 
 class TestHomeComFalhaNaConsulta(FrappeTestCase):
 	def test_home_monta_com_tudo_sem_estoque(self):
-		from imunocare_ecommerce.catalogo.setup import secoes_para_home
+		import imunocare_ecommerce.catalogo.setup as setup
+		from imunocare_ecommerce.tests.utils_disponibilidade import servico_com_saldo, website_item_publicado
 
-		with patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
+		grupo = frappe.get_doc({"doctype": "Item Group", "item_group_name": f"Teste Home {frappe.generate_hash(length=6)}",
+			"parent_item_group": "All Item Groups", "is_group": 0}).insert(ignore_permissions=True).name
+		servico = servico_com_saldo(f"TESTE-HOME-{frappe.generate_hash(length=6)}")[0]
+		website_item_publicado(servico, website_item_groups=[{"item_group": grupo}])
+
+		with patch.object(setup, "SECOES_HOME_ORDEM", [grupo]), \
+			patch("imunocare_ecommerce.catalogo.disponibilidade._disponibilidade", side_effect=Exception("x")), \
 			patch("imunocare_ecommerce.catalogo.disponibilidade.frappe.log_error"):
-			itens = [i for s in secoes_para_home() for i in s["itens"]]
-		self.assertTrue(itens)  # sem item avaliado a regra passaria vazia
-		self.assertTrue(all(i["imun_disponivel"] == 0 for i in itens))
+			itens = [i for s in setup.secoes_para_home() for i in s["itens"]]
+		self.assertEqual([i["nome"] for i in itens], [servico])
+		self.assertEqual(itens[0]["imun_disponivel"], 0)

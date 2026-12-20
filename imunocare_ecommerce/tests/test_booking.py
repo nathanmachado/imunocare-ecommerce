@@ -14,7 +14,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.agendamento import domiciliar
-from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo, servico_com_saldo, website_item_publicado
+from imunocare_ecommerce.tests.utils_disponibilidade import apagar_insumo, ligar_insumo, servico_com_saldo, website_item_publicado
 
 
 def _apagar_definitivamente(doctype: str, name: str) -> None:
@@ -291,6 +291,7 @@ class TestInfoAgendamentoItemTrazBootDatas(FrappeTestCase):
 	@classmethod
 	def tearDownClass(cls):
 		_apagar_definitivamente("Website Item", cls._website_item.name)
+		apagar_insumo(cls._item.name)
 		_apagar_definitivamente("Item", cls._item.name)
 		_apagar_definitivamente("Appointment Type", cls._appointment_type.name)
 		_apagar_definitivamente("Healthcare Practitioner", cls._practitioner.name)

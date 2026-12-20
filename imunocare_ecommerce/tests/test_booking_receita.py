@@ -39,7 +39,7 @@ from frappe.tests.utils import FrappeTestCase
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.conta import codigo as mod_codigo
 from imunocare_ecommerce.conta import verificacao
-from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
+from imunocare_ecommerce.tests.utils_disponibilidade import apagar_insumo, ligar_insumo
 
 _IP_TESTE = "203.0.113.77"
 
@@ -167,8 +167,10 @@ class _BaseComItemAgendavel(FrappeTestCase):
 	@classmethod
 	def tearDownClass(cls):
 		_apagar_definitivamente("Website Item", cls._wi_marcado.name)
+		apagar_insumo(cls._item_marcado.name)
 		_apagar_definitivamente("Item", cls._item_marcado.name)
 		_apagar_definitivamente("Website Item", cls._wi_livre.name)
+		apagar_insumo(cls._item_livre.name)
 		_apagar_definitivamente("Item", cls._item_livre.name)
 		_apagar_definitivamente("Appointment Type", cls._appointment_type.name)
 		_apagar_definitivamente("Healthcare Practitioner", cls._practitioner.name)
