@@ -7,7 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from imunocare_ecommerce.agendamento import booking
 from imunocare_ecommerce.tests.test_booking import _apagar_definitivamente
-from imunocare_ecommerce.tests.utils_disponibilidade import ligar_insumo
+from imunocare_ecommerce.tests.utils_disponibilidade import apagar_insumo, ligar_insumo
 from imunocare_ecommerce.tests.test_preco_vitrine_render import _bloco, _ctx_pagina
 
 _SETTINGS = "Imunocare Ecommerce Settings"
@@ -44,6 +44,7 @@ class TestApresentacoesVitrine(FrappeTestCase):
 	def tearDownClass(cls):
 		_apagar_definitivamente("Website Item", cls._wi.name)
 		for i in cls._itens.values():
+			apagar_insumo(i.name)
 			_apagar_definitivamente("Item", i.name)
 		_apagar_definitivamente("Appointment Type", cls._at.name)
 		_apagar_definitivamente("Healthcare Practitioner", cls._prof.name)
@@ -86,7 +87,8 @@ class TestApresentacoesVitrine(FrappeTestCase):
 		self._cfg(False)
 		html = self._html()
 		self.assertNotIn("imun-apresentacao", html)
-		self.assertIn("R$ NATIVO", html)  # fluxo de sempre
+		self.assertIn("imun-preco-pix", html)  # vitrine sem marca substitui o preço nativo
+		self.assertNotIn("NATIVO", html)
 
 	def test_agendamento_aceita_apresentacao_configurada(self):
 		wi, tipo = booking._resolver_agendavel(self._itens["GRANDE"].name, None)

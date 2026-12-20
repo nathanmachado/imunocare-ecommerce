@@ -55,3 +55,11 @@ def website_item_publicado(servico, **extra):
 	"""Website Item publicado do serviço; devolve o name."""
 	return frappe.get_doc({"doctype": "Website Item", "item_code": servico, "web_item_name": servico, "item_name": servico,
 		"item_group": _GRUPO(), "published": 1, **extra}).insert(ignore_permissions=True, ignore_mandatory=True).name
+
+
+def apagar_insumo(servico):
+	"""Apaga o insumo e a Medication que `ligar_insumo` criou (Bins saem pelo Item.on_trash)."""
+	for dt, nome in (("Item", f"{servico}-INS"), ("Medication", servico)):
+		if frappe.db.exists(dt, nome):
+			frappe.delete_doc(dt, nome, force=True, ignore_permissions=True)
+	frappe.db.commit()

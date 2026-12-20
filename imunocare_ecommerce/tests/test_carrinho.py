@@ -89,9 +89,9 @@ class TestBloquearServicoNoCarrinhoUnitario(FrappeTestCase):
 
 	@classmethod
 	def tearDownClass(cls):
-		_apagar_definitivamente("Website Item", cls._item_code_servico)
+		_apagar_definitivamente("Website Item", frappe.db.get_value("Website Item", {"item_code": cls._item_code_servico}))
 		_apagar_definitivamente("Item", cls._item_code_servico)
-		_apagar_definitivamente("Website Item", cls._item_code_produto)
+		_apagar_definitivamente("Website Item", frappe.db.get_value("Website Item", {"item_code": cls._item_code_produto}))
 		_apagar_definitivamente("Item", cls._item_code_produto)
 		_apagar_definitivamente("Appointment Type", cls._appointment_type.name)
 		super().tearDownClass()
@@ -203,7 +203,7 @@ class TestBloquearServicoNoCarrinhoViaHook(FrappeTestCase):
 	@classmethod
 	def tearDownClass(cls):
 		_apagar_definitivamente("Customer", cls._customer_name)
-		_apagar_definitivamente("Website Item", cls._item_code_servico)
+		_apagar_definitivamente("Website Item", frappe.db.get_value("Website Item", {"item_code": cls._item_code_servico}))
 		_apagar_definitivamente("Item", cls._item_code_servico)
 		_apagar_definitivamente("Appointment Type", cls._appointment_type.name)
 		super().tearDownClass()
