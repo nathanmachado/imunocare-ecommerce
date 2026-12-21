@@ -3,7 +3,7 @@
 Reuso primeiro — o que este módulo NÃO reimplementa:
 
   - Funil/pipeline: 100% ``CRM Lead`` nativo. Não criamos um segundo "funil".
-  - Critério de "Lead aberto" para dedup (``converted=0``) e normalização de
+  - Critério de "Lead aberto" para dedup (``converted=0`` e status fora de Concluído/Junk) e normalização de
     telefone: mesmo padrão de
     ``imunocare_crm_custom.channels.base.get_or_create_lead``/``_find_open_lead``
     (reaproveitado quando o app está instalado; com *fallback* local só para
@@ -48,11 +48,12 @@ def _normalizar_telefone(phone: str | None) -> str | None:
 
 
 def _find_open_lead(email: str | None, phone_e164: str | None) -> str | None:
-	"""Mesmo critério de 'lead aberto' do imunocare_crm_custom (converted=0)."""
+	"""Lead aberto: converted=0 e status fora de Concluído/Junk (sem importar do crm_custom)."""
+	fechados = ["not in", ["Concluído", "Junk"]]
 	if phone_e164:
 		found = frappe.get_all(
 			"CRM Lead",
-			filters={"converted": 0, "mobile_no": phone_e164},
+			filters={"converted": 0, "status": fechados, "mobile_no": phone_e164},
 			pluck="name",
 			order_by="creation desc",
 			limit=1,
@@ -62,7 +63,7 @@ def _find_open_lead(email: str | None, phone_e164: str | None) -> str | None:
 	if email:
 		found = frappe.get_all(
 			"CRM Lead",
-			filters={"converted": 0, "email": email},
+			filters={"converted": 0, "status": fechados, "email": email},
 			pluck="name",
 			order_by="creation desc",
 			limit=1,
@@ -134,7 +135,7 @@ def registrar_conversao(
 	``source`` é que prioriza ``origem_source``. Deve ser um valor de
 	``CRM Lead Source`` já existente (ver ``rastreio.setup.CRM_LEAD_SOURCES``).
 
-	Idempotente: reaproveita o Lead aberto (``converted=0``) já existente com
+	Idempotente: reaproveita o Lead aberto (``converted=0``, não Concluído/Junk) já existente com
 	o mesmo e-mail/telefone em vez de duplicar (mesmo critério do
 	``imunocare_crm_custom``).
 	"""
