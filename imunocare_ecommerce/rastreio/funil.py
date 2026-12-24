@@ -3,12 +3,10 @@
 Reuso primeiro — o que este módulo NÃO reimplementa:
 
   - Funil/pipeline: 100% ``CRM Lead`` nativo. Não criamos um segundo "funil".
-  - Critério de "Lead aberto" para dedup (``converted=0`` e status fora de Concluído/Junk) e normalização de
-    telefone: mesmo padrão de
-    ``imunocare_crm_custom.channels.base.get_or_create_lead``/``_find_open_lead``
-    (reaproveitado quando o app está instalado; com *fallback* local só para
-    não acoplar rigidamente a outro app — ver ``_normalizar_telefone``). Isso
-    garante que, se o cliente depois ligar/mandar WhatsApp, o dedup nativo do
+  - Critério de Lead em atendimento (status fora de Concluído/Junk e sem Negócio terminado) e
+    normalização de telefone: ``lead_em_atendimento`` e ``normalize_phone`` do
+    ``imunocare_crm_custom``, importados com guarda para não acoplar rigidamente
+    a outro app. Isso garante que, se o cliente depois ligar/mandar WhatsApp, o dedup nativo do
     ``imunocare_crm_custom`` encontre o MESMO Lead (mesmo ``mobile_no``
     normalizado) em vez de duplicar.
 
@@ -48,29 +46,16 @@ def _normalizar_telefone(phone: str | None) -> str | None:
 
 
 def _find_open_lead(email: str | None, phone_e164: str | None) -> str | None:
-	"""Lead aberto: converted=0 e status fora de Concluído/Junk (sem importar do crm_custom)."""
-	fechados = ["not in", ["Concluído", "Junk"]]
-	if phone_e164:
-		found = frappe.get_all(
-			"CRM Lead",
-			filters={"converted": 0, "status": fechados, "mobile_no": phone_e164},
-			pluck="name",
-			order_by="creation desc",
-			limit=1,
-		)
-		if found:
-			return found[0]
-	if email:
-		found = frappe.get_all(
-			"CRM Lead",
-			filters={"converted": 0, "status": fechados, "email": email},
-			pluck="name",
-			order_by="creation desc",
-			limit=1,
-		)
-		if found:
-			return found[0]
-	return None
+	"""Lead em atendimento pelo celular, depois pelo e-mail (regra única do crm_custom)."""
+	try:
+		from imunocare_crm_custom.channels.base import lead_em_atendimento
+	except ImportError:
+		return None
+	return (
+		(phone_e164 and lead_em_atendimento({"mobile_no": phone_e164}))
+		or (email and lead_em_atendimento({"email": email}))
+		or None
+	)
 
 
 # ---------------------------------------------------------------------------
@@ -135,9 +120,8 @@ def registrar_conversao(
 	``source`` é que prioriza ``origem_source``. Deve ser um valor de
 	``CRM Lead Source`` já existente (ver ``rastreio.setup.CRM_LEAD_SOURCES``).
 
-	Idempotente: reaproveita o Lead aberto (``converted=0``, não Concluído/Junk) já existente com
-	o mesmo e-mail/telefone em vez de duplicar (mesmo critério do
-	``imunocare_crm_custom``).
+	Idempotente: reaproveita o Lead em atendimento já existente com o mesmo e-mail/telefone
+	em vez de duplicar (mesmo critério do ``imunocare_crm_custom``).
 	"""
 	if not email and not phone:
 		return None
